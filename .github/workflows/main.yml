@@ -23,12 +23,18 @@ jobs:
         with:
           channel: 'stable'
 
-      - name: Preparar archivos de la App
+      - name: Descomprimir ZIP y preparar archivos
         run: |
+          if ls *.zip 1> /dev/null 2>&1; then
+            unzip -o "*.zip"
+          fi
           flutter create . --project-name once_simple_azar --platforms=android
           mkdir -p assets lib
           python3 -c 'import zlib, struct; w=h=512; raw=b"".join(b"\x00"+b"\x1b\x5e\x20\xff"*w for _ in range(h)); c=lambda t,d: struct.pack("!I",len(d))+t+d+struct.pack("!I",zlib.crc32(t+d)&0xffffffff); open("assets/logo.png","wb").write(b"\x89PNG\r\n\x1a\n"+c(b"IHDR",struct.pack("!IIBBBBB",w,h,8,6,0,0,0))+c(b"IDAT",zlib.compress(raw))+c(b"IEND",b""))'
           printf "name: once_simple_azar\ndescription: App ONCE\npublish_to: 'none'\nversion: 1.0.0+1\nenvironment:\n  sdk: '>=3.0.0 <4.0.0'\ndependencies:\n  flutter:\n    sdk: flutter\n  http: ^1.2.1\ndev_dependencies:\n  flutter_launcher_icons: ^0.13.1\n  flutter_native_splash: ^2.4.0\nflutter:\n  uses-material-design: true\n  assets:\n    - assets/logo.png\nflutter_launcher_icons:\n  android: 'launcher_icon'\n  ios: false\n  image_path: 'assets/logo.png'\nflutter_native_splash:\n  color: '#1B5E20'\n  image: 'assets/logo.png'\n  android: true\n  ios: false\n" > pubspec.yaml
+          if [ -f lib/main.dart ]; then
+            sed -i 's/TU_USUARIO\/TU_REPO/antoniomatasanz-cyber\/Once-Simple-Azar/g' lib/main.dart
+          fi
 
       - name: Descargar dependencias e Iconos
         run: |
