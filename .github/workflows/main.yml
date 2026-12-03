@@ -23,30 +23,191 @@ jobs:
         with:
           channel: 'stable'
 
-      - name: Descomprimir ZIP y preparar archivos
+      - name: Generar proyecto completo desde cero
         run: |
-          if ls *.zip 1> /dev/null 2>&1; then
-            unzip -o "*.zip"
-          fi
+          rm -rf lib assets pubspec.yaml
           flutter create . --project-name once_simple_azar --platforms=android
           mkdir -p assets lib
           python3 -c 'import zlib, struct; w=h=512; raw=b"".join(b"\x00"+b"\x1b\x5e\x20\xff"*w for _ in range(h)); c=lambda t,d: struct.pack("!I",len(d))+t+d+struct.pack("!I",zlib.crc32(t+d)&0xffffffff); open("assets/logo.png","wb").write(b"\x89PNG\r\n\x1a\n"+c(b"IHDR",struct.pack("!IIBBBBB",w,h,8,6,0,0,0))+c(b"IDAT",zlib.compress(raw))+c(b"IEND",b""))'
           printf "name: once_simple_azar\ndescription: App ONCE\npublish_to: 'none'\nversion: 1.0.0+1\nenvironment:\n  sdk: '>=3.0.0 <4.0.0'\ndependencies:\n  flutter:\n    sdk: flutter\n  http: ^1.2.1\ndev_dependencies:\n  flutter_launcher_icons: ^0.13.1\n  flutter_native_splash: ^2.4.0\nflutter:\n  uses-material-design: true\n  assets:\n    - assets/logo.png\nflutter_launcher_icons:\n  android: 'launcher_icon'\n  ios: false\n  image_path: 'assets/logo.png'\nflutter_native_splash:\n  color: '#1B5E20'\n  image: 'assets/logo.png'\n  android: true\n  ios: false\n" > pubspec.yaml
-          if [ -f lib/main.dart ]; then
-            sed -i 's/TU_USUARIO\/TU_REPO/antoniomatasanz-cyber\/Once-Simple-Azar/g' lib/main.dart
-          fi
+          python3 -c '
+          code = """import "dart:convert";
+          import "dart:math";
+          import "package:flutter/material.dart";
+          import "package:flutter/services.dart";
+          import "package:http/http.dart" as http;
 
-      - name: Descargar dependencias e Iconos
-        run: |
-          flutter pub get
-          dart run flutter_launcher_icons
-          dart run flutter_native_splash:create
+          void main() => runApp(const CuponOnceApp());
 
-      - name: Compilar APK
-        run: flutter build apk --release
+          class CuponOnceApp extends StatelessWidget {
+            const CuponOnceApp({super.key});
+            @override
+            Widget build(BuildContext context) {
+              return MaterialApp(
+                title: "Cupon ONCE",
+                debugShowCheckedModeBanner: false,
+                theme: ThemeData(
+                  colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF1B5E20), primary: const Color(0xFF1B5E20)),
+                  useMaterial3: true,
+                ),
+                home: const HomeScreen(),
+              );
+            }
+          }
 
-      - name: Subir APK generado
-        uses: actions/upload-artifact@v4
-        with:
-          name: Cupon-ONCE-APK
-          path: build/app/outputs/flutter-apk/app-release.apk
+          class Sorteo {
+            final DateTime fecha;
+            final String numero;
+            Sorteo(this.fecha, this.numero);
+            factory Sorteo.fromJson(Map<String, dynamic> json) => Sorteo(DateTime.parse(json["fecha"]), json["numero"].toString().padLeft(5, "0"));
+          }
+
+          class HomeScreen extends StatefulWidget {
+            const HomeScreen({super.key});
+            @override
+            State<HomeScreen> createState() => _HomeScreenState();
+          }
+
+          class _HomeScreenState extends State<HomeScreen> {
+            static const String urlDatosNube = "https://githubusercontent.com";
+            List<int> digitos = List.filled(5, 0);
+            List<bool> bloqueados = List.filled(5, false);
+            int diasFiltro = 7;
+            bool cargando = true;
+            bool enLinea = false;
+
+            List<Sorteo> historial = [
+              Sorteo(DateTime.now().subtract(const Duration(days: 1)), "59805"),
+              Sorteo(DateTime.now().subtract(const Duration(days: 2)), "93116"),
+              Sorteo(DateTime.now().subtract(const Duration(days: 3)), "05299"),
+            ];
+
+            @override
+            void initState() {
+              super.initState();
+              generarNumero();
+              cargarDatos();
+            }
+
+            Future<void> cargarDatos() async {
+              setState(() => cargando = true);
+              try {
+                final response = await http.get(Uri.parse(urlDatosNube)).timeout(const Duration(seconds: 8));
+                if (response.statusCode == 200) {
+                  final List<dynamic> lista = json.decode(response.body);
+                  setState(() {
+                    historial = lista.map((e) => Sorteo.fromJson(e)).toList();
+                    enLinea = true;
+                    cargando = false;
+                  });
+                  return;
+                }
+              } catch (_) {}
+              setState(() { enLinea = false; cargando = false; });
+            }
+
+            void generarNumero() {
+              final random = Random();
+              setState(() {
+                for (int i = 0; i < 5; i++) {
+                  if (!bloqueados[i]) digitos[i] = random.nextInt(10);
+                }
+              });
+            }
+
+            void toggleBloqueo(int index) {
+              int total = bloqueados.where((b) => b).length;
+              setState(() {
+                if (bloqueados[index]) {
+                  bloqueados[index] = false;
+                } else if (total < 3) {
+                  bloqueados[index] = true;
+                } else {
+                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Maximo 3 numeros fijados")));
+                }
+              });
+            }
+
+            List<MapEntry<int, int>> obtenerEstadisticas() {
+              final limite = DateTime.now().subtract(Duration(days: diasFiltro));
+              final filtrados = historial.where((s) => s.fecha.isAfter(limite));
+              Map<int, int> conteo = {for (int i = 0; i <= 9; i++) i: 0};
+              for (var s in filtrados) {
+                for (int i = 0; i < s.numero.length; i++) {
+                  int? d = int.tryParse(s.numero[i]);
+                  if (d != null) conteo[d] = (conteo[d] ?? 0) + 1;
+                }
+              }
+              return conteo.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
+            }
+
+            @override
+            Widget build(BuildContext context) {
+              final stats = obtenerEstadisticas();
+              final numeroActual = digitos.join();
+              return Scaffold(
+                appBar: AppBar(
+                  title: const Text("Cupon Diario ONCE"),
+                  backgroundColor: const Color(0xFF1B5E20),
+                  foregroundColor: Colors.white,
+                  actions: [
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      child: Chip(
+                        label: Text(enLinea ? "Online" : "Local", style: const TextStyle(fontSize: 12, color: Colors.white)),
+                        backgroundColor: enLinea ? Colors.green[700] : Colors.orange[800],
+                      ),
+                    ),
+                    IconButton(icon: const Icon(Icons.refresh), onPressed: cargarDatos),
+                  ],
+                ),
+                body: Padding(
+                  padding: const EdgeInsets.all(16.0),
+                  child: Column(
+                    children: [
+                      const Text("Fija hasta 3 numeros y genera el resto:", style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
+                      const SizedBox(height: 16),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                        children: List.generate(5, (index) => Column(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 10),
+                              decoration: BoxDecoration(
+                                border: Border.all(color: bloqueados[index] ? Colors.red : Colors.green, width: 2),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: DropdownButton<int>(
+                                value: digitos[index],
+                                underline: const SizedBox(),
+                                items: List.generate(10, (n) => DropdownMenuItem(value: n, child: Text("$n", style: const TextStyle(fontSize: 26, fontWeight: FontWeight.bold)))),
+                                onChanged: (val) {
+                                  if (val != null) {
+                                    setState(() {
+                                      digitos[index] = val;
+                                      if (!bloqueados[index] && bloqueados.where((b) => b).length < 3) bloqueados[index] = true;
+                                    });
+                                  }
+                                },
+                              ),
+                            ),
+                            IconButton(
+                              icon: Icon(bloqueados[index] ? Icons.lock : Icons.lock_open, color: bloqueados[index] ? Colors.red : Colors.grey),
+                              onPressed: () => toggleBloqueo(index),
+                            ),
+                          ],
+                        )),
+                      ),
+                      const SizedBox(height: 12),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          ElevatedButton.icon(
+                            onPressed: generarNumero,
+                            icon: const Icon(Icons.casino),
+                            label: const Text("GENERAR"),
+                            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF1B5E20), foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12)),
+                          ),
+                          const SizedBox(width: 12),
+                          OutlinedButton.icon(
+                            onPressed: () {
