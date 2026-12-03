@@ -28,14 +28,14 @@ jobs:
           rm -rf lib assets pubspec.yaml
           flutter create . --project-name once_simple_azar --platforms=android
           mkdir -p assets lib
-          python3 -c 'import zlib, struct; w=h=512; raw=b"".join(b"\x00"+b"\x1b\x5e\x20\xff"*w for _ in range(h)); c=lambda t,d: struct.pack("!I",len(d))+t+d+struct.pack("!I",zlib.crc32(t+d)&0xffffffff); open("assets/logo.png","wb").write(b"\x89PNG\r\n\x1a\n"+c(b"IHDR",struct.pack("!IIBBBBB",w,h,8,6,0,0,0))+c(b"IDAT",zlib.compress(raw))+c(b"IEND",b""))'
+          python3 -c "import zlib, struct; w=h=512; raw=b''.join(b'\x00'+b'\x1b\x5e\x20\xff'*w for _ in range(h)); c=lambda t,d: struct.pack('!I',len(d))+t+d+struct.pack('!I',zlib.crc32(t+d)&0xffffffff); open('assets/logo.png','wb').write(b'\x89PNG\r\n\x1a\n'+c(b'IHDR',struct.pack('!IIBBBBB',w,h,8,6,0,0,0))+c(b'IDAT',zlib.compress(raw))+c(b'IEND',b''))"
           printf "name: once_simple_azar\ndescription: App ONCE\npublish_to: 'none'\nversion: 1.0.0+1\nenvironment:\n  sdk: '>=3.0.0 <4.0.0'\ndependencies:\n  flutter:\n    sdk: flutter\n  http: ^1.2.1\ndev_dependencies:\n  flutter_launcher_icons: ^0.13.1\n  flutter_native_splash: ^2.4.0\nflutter:\n  uses-material-design: true\n  assets:\n    - assets/logo.png\nflutter_launcher_icons:\n  android: 'launcher_icon'\n  ios: false\n  image_path: 'assets/logo.png'\nflutter_native_splash:\n  color: '#1B5E20'\n  image: 'assets/logo.png'\n  android: true\n  ios: false\n" > pubspec.yaml
-          python3 -c '
-          code = """import "dart:convert";
-          import "dart:math";
-          import "package:flutter/material.dart";
-          import "package:flutter/services.dart";
-          import "package:http/http.dart" as http;
+          cat << 'END_DART' > lib/main.dart
+          import 'dart:convert';
+          import 'dart:math';
+          import 'package:flutter/material.dart';
+          import 'package:flutter/services.dart';
+          import 'package:http/http.dart' as http;
 
           void main() => runApp(const CuponOnceApp());
 
@@ -44,7 +44,7 @@ jobs:
             @override
             Widget build(BuildContext context) {
               return MaterialApp(
-                title: "Cupon ONCE",
+                title: 'Cupon ONCE',
                 debugShowCheckedModeBanner: false,
                 theme: ThemeData(
                   colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF1B5E20), primary: const Color(0xFF1B5E20)),
@@ -59,7 +59,7 @@ jobs:
             final DateTime fecha;
             final String numero;
             Sorteo(this.fecha, this.numero);
-            factory Sorteo.fromJson(Map<String, dynamic> json) => Sorteo(DateTime.parse(json["fecha"]), json["numero"].toString().padLeft(5, "0"));
+            factory Sorteo.fromJson(Map<String, dynamic> json) => Sorteo(DateTime.parse(json['fecha']), json['numero'].toString().padLeft(5, '0'));
           }
 
           class HomeScreen extends StatefulWidget {
@@ -69,7 +69,7 @@ jobs:
           }
 
           class _HomeScreenState extends State<HomeScreen> {
-            static const String urlDatosNube = "https://githubusercontent.com";
+            static const String urlDatosNube = 'https://githubusercontent.com';
             List<int> digitos = List.filled(5, 0);
             List<bool> bloqueados = List.filled(5, false);
             int diasFiltro = 7;
@@ -77,9 +77,9 @@ jobs:
             bool enLinea = false;
 
             List<Sorteo> historial = [
-              Sorteo(DateTime.now().subtract(const Duration(days: 1)), "59805"),
-              Sorteo(DateTime.now().subtract(const Duration(days: 2)), "93116"),
-              Sorteo(DateTime.now().subtract(const Duration(days: 3)), "05299"),
+              Sorteo(DateTime.now().subtract(const Duration(days: 1)), '59805'),
+              Sorteo(DateTime.now().subtract(const Duration(days: 2)), '93116'),
+              Sorteo(DateTime.now().subtract(const Duration(days: 3)), '05299'),
             ];
 
             @override
@@ -123,7 +123,7 @@ jobs:
                 } else if (total < 3) {
                   bloqueados[index] = true;
                 } else {
-                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Maximo 3 numeros fijados")));
+                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Maximo 3 numeros fijados')));
                 }
               });
             }
@@ -147,14 +147,14 @@ jobs:
               final numeroActual = digitos.join();
               return Scaffold(
                 appBar: AppBar(
-                  title: const Text("Cupon Diario ONCE"),
+                  title: const Text('Cupon Diario ONCE'),
                   backgroundColor: const Color(0xFF1B5E20),
                   foregroundColor: Colors.white,
                   actions: [
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 8),
                       child: Chip(
-                        label: Text(enLinea ? "Online" : "Local", style: const TextStyle(fontSize: 12, color: Colors.white)),
+                        label: Text(enLinea ? 'Online' : 'Local', style: const TextStyle(fontSize: 12, color: Colors.white)),
                         backgroundColor: enLinea ? Colors.green[700] : Colors.orange[800],
                       ),
                     ),
@@ -165,7 +165,7 @@ jobs:
                   padding: const EdgeInsets.all(16.0),
                   child: Column(
                     children: [
-                      const Text("Fija hasta 3 numeros y genera el resto:", style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
+                      const Text('Fija hasta 3 numeros y genera el resto:', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
                       const SizedBox(height: 16),
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
@@ -180,7 +180,7 @@ jobs:
                               child: DropdownButton<int>(
                                 value: digitos[index],
                                 underline: const SizedBox(),
-                                items: List.generate(10, (n) => DropdownMenuItem(value: n, child: Text("$n", style: const TextStyle(fontSize: 26, fontWeight: FontWeight.bold)))),
+                                items: List.generate(10, (n) => DropdownMenuItem(value: n, child: Text('$n', style: const TextStyle(fontSize: 26, fontWeight: FontWeight.bold)))),
                                 onChanged: (val) {
                                   if (val != null) {
                                     setState(() {
@@ -205,7 +205,7 @@ jobs:
                           ElevatedButton.icon(
                             onPressed: generarNumero,
                             icon: const Icon(Icons.casino),
-                            label: const Text("GENERAR"),
+                            label: const Text('GENERAR'),
                             style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF1B5E20), foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12)),
                           ),
                           const SizedBox(width: 12),
