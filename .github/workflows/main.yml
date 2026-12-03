@@ -116,8 +116,8 @@ jobs:
             static const String urlDatosNube =
                 'https://githubusercontent.com';
 
-            List<int> digitos =;
-            List<bool> bloqueados = [false, false, false, false, false];
+            List<int> digitos = List.filled(5, 0);
+            List<bool> bloqueados = List.filled(5, false);
             int diasFiltro = 7;
             bool cargando = true;
             bool enLinea = false;
