@@ -1,7 +1,7 @@
 name: once_simple_azar
 description: Generador y estadisticas del Cupon ONCE
 publish_to: 'none'
-version: 1.0.1+2
+version: 1.0.2+3
 
 environment:
   sdk: '>=3.0.0 <4.0.0'
@@ -9,7 +9,9 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  crypto: ^3.0.6
   http: ^1.2.1
+  shared_preferences: ^2.3.2
 
 dev_dependencies:
   flutter_launcher_icons: ^0.13.1
