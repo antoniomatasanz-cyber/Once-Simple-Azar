@@ -25,7 +25,79 @@ class CuponOnceApp extends StatelessWidget {
         ),
         useMaterial3: true,
       ),
-      home: const HomeScreen(),
+      home: const PresentacionScreen(),
+    );
+  }
+}
+
+class PresentacionScreen extends StatefulWidget {
+  const PresentacionScreen({super.key});
+
+  @override
+  State<PresentacionScreen> createState() => _PresentacionScreenState();
+}
+
+class _PresentacionScreenState extends State<PresentacionScreen> {
+  @override
+  void initState() {
+    super.initState();
+    Future<void>.delayed(const Duration(seconds: 2), () {
+      if (!mounted) return;
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute<void>(builder: (_) => const HomeScreen()),
+      );
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: Container(
+        width: double.infinity,
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFF2E7D32), Color(0xFF0D3B20)],
+          ),
+        ),
+        child: SafeArea(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(32),
+                child: Image.asset(
+                  'assets/app_icon.png',
+                  width: 156,
+                  height: 156,
+                ),
+              ),
+              const SizedBox(height: 24),
+              const Text(
+                'ONCE',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 34,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 4,
+                ),
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'Sorteos, estadísticas y tus combinaciones',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Colors.white70, fontSize: 16),
+              ),
+              const SizedBox(height: 28),
+              const CircularProgressIndicator(
+                color: Color(0xFFFFB300),
+                strokeWidth: 3,
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -91,6 +163,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   List<int> digitos = List.filled(5, 0);
   List<bool> bloqueados = List.filled(5, false);
   int diasFiltro = 7;
+  int _paginaSeleccionada = 0;
   String _tipoFiltroHistorial = 'Todos';
   String _mesFiltroHistorial = 'todos';
   bool cargando = true;
@@ -181,8 +254,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         _pinSalt = sal;
         _pinHash = hash;
         _necesitaCrearPin = sal == null;
-        combinacionesGuardadas =
-            guardadas.take(_maxCombinacionesGuardadas).toList();
+        combinacionesGuardadas = guardadas
+            .take(_maxCombinacionesGuardadas)
+            .toList();
         _seguridadCargando = false;
       });
     } catch (error) {
@@ -331,20 +405,57 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       final response = await http
           .get(Uri.parse(urlDatosNube))
           .timeout(const Duration(seconds: 8));
-      if (response.statusCode == 200) {
-        final List<dynamic> lista = json.decode(response.body);
+      if (response.statusCode != 200) {
+        throw StateError('El servidor respondió ${response.statusCode}.');
+      }
+      final sorteos = _decodificarHistorial(response.body);
+      if (!mounted) return;
+      setState(() {
+        historial = sorteos;
+        enLinea = true;
+        cargando = false;
+      });
+      return;
+    } catch (_) {
+      try {
+        final contenido = await rootBundle.loadString('historial_once.json');
+        final sorteos = _decodificarHistorial(contenido);
+        if (!mounted) return;
         setState(() {
-          historial = lista.map((e) => Sorteo.fromJson(e)).toList();
-          enLinea = true;
+          historial = sorteos;
+          enLinea = false;
           cargando = false;
         });
-        return;
+      } catch (errorLocal) {
+        if (!mounted) return;
+        setState(() {
+          enLinea = false;
+          cargando = false;
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('No se pudieron cargar los resultados: $errorLocal'),
+          ),
+        );
       }
-    } catch (_) {}
-    setState(() {
-      enLinea = false;
-      cargando = false;
-    });
+    }
+  }
+
+  List<Sorteo> _decodificarHistorial(String contenido) {
+    final decoded = json.decode(contenido);
+    if (decoded is! List) {
+      throw const FormatException('El historial no tiene formato de lista.');
+    }
+    final sorteos = decoded.map((item) {
+      if (item is! Map<String, dynamic>) {
+        throw const FormatException('Hay un sorteo con formato no válido.');
+      }
+      return Sorteo.fromJson(item);
+    }).toList();
+    if (sorteos.isEmpty) {
+      throw const FormatException('El historial no contiene sorteos.');
+    }
+    return sorteos;
   }
 
   void generarNumero() {
@@ -453,17 +564,21 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   Widget _buildHistorialTab(List<Sorteo> historialOrdenado) {
-    final meses = historialOrdenado
-        .map((sorteo) => _claveMes(sorteo.fecha))
-        .toSet()
-        .toList()
-      ..sort((a, b) => b.compareTo(a));
-    final mesSeleccionado =
-        meses.contains(_mesFiltroHistorial) ? _mesFiltroHistorial : 'todos';
+    final meses =
+        historialOrdenado
+            .map((sorteo) => _claveMes(sorteo.fecha))
+            .toSet()
+            .toList()
+          ..sort((a, b) => b.compareTo(a));
+    final mesSeleccionado = meses.contains(_mesFiltroHistorial)
+        ? _mesFiltroHistorial
+        : 'todos';
     final sorteosFiltrados = historialOrdenado.where((sorteo) {
-      final coincideTipo = _tipoFiltroHistorial == 'Todos' ||
+      final coincideTipo =
+          _tipoFiltroHistorial == 'Todos' ||
           sorteo.tipo == _tipoFiltroHistorial;
-      final coincideMes = mesSeleccionado == 'todos' ||
+      final coincideMes =
+          mesSeleccionado == 'todos' ||
           _claveMes(sorteo.fecha) == mesSeleccionado;
       return coincideTipo && coincideMes;
     }).toList();
@@ -538,39 +653,156 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             child: cargando
                 ? const Center(child: CircularProgressIndicator())
                 : sorteosFiltrados.isEmpty
-                    ? const Center(
-                        child: Text('No hay sorteos para estos filtros.'),
-                      )
-                    : ListView.builder(
-                        itemCount: sorteosFiltrados.length,
-                        itemBuilder: (context, index) {
-                          final sorteo = sorteosFiltrados[index];
-                          return ListTile(
-                            leading: const Icon(Icons.confirmation_number),
-                            title: Text(sorteo.tipo),
-                            subtitle: Text(
-                              '${sorteo.fecha.day.toString().padLeft(2, '0')}/'
-                              '${sorteo.fecha.month.toString().padLeft(2, '0')}/'
-                              '${sorteo.fecha.year}',
+                ? const Center(
+                    child: Text('No hay sorteos para estos filtros.'),
+                  )
+                : ListView.builder(
+                    itemCount: sorteosFiltrados.length,
+                    itemBuilder: (context, index) {
+                      final sorteo = sorteosFiltrados[index];
+                      return ListTile(
+                        leading: const Icon(Icons.confirmation_number),
+                        title: Text(sorteo.tipo),
+                        subtitle: Text(
+                          '${sorteo.fecha.day.toString().padLeft(2, '0')}/'
+                          '${sorteo.fecha.month.toString().padLeft(2, '0')}/'
+                          '${sorteo.fecha.year}',
+                        ),
+                        trailing: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            Text(
+                              sorteo.numero,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 16,
+                              ),
                             ),
-                            trailing: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              crossAxisAlignment: CrossAxisAlignment.end,
-                              children: [
-                                Text(
-                                  sorteo.numero,
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 16,
-                                  ),
+                            if (sorteo.serie.isNotEmpty)
+                              Text('Serie ${sorteo.serie}'),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildGenerador(String numeroActual) {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        children: [
+          const Text(
+            'Fija hasta 3 números con el candado y genera el resto:',
+            style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            children: List.generate(5, (index) {
+              return Column(
+                children: [
+                  SizedBox(
+                    width: 48,
+                    child: Container(
+                      decoration: BoxDecoration(
+                        border: Border.all(
+                          color: bloqueados[index] ? Colors.red : Colors.green,
+                          width: 2,
+                        ),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: DropdownButton<int>(
+                        value: digitos[index],
+                        isExpanded: true,
+                        iconSize: 14,
+                        alignment: Alignment.center,
+                        underline: const SizedBox(),
+                        items: List.generate(10, (n) {
+                          return DropdownMenuItem(
+                            value: n,
+                            child: Center(
+                              child: Text(
+                                '$n',
+                                style: const TextStyle(
+                                  fontSize: 26,
+                                  fontWeight: FontWeight.bold,
                                 ),
-                                if (sorteo.serie.isNotEmpty)
-                                  Text('Serie ${sorteo.serie}'),
-                              ],
+                              ),
                             ),
                           );
+                        }),
+                        onChanged: (val) {
+                          if (val != null) {
+                            setState(() {
+                              digitos[index] = val;
+                              if (!bloqueados[index] &&
+                                  bloqueados.where((b) => b).length < 3) {
+                                bloqueados[index] = true;
+                              }
+                            });
+                          }
                         },
                       ),
+                    ),
+                  ),
+                  SizedBox(
+                    width: 48,
+                    height: 40,
+                    child: IconButton(
+                      padding: EdgeInsets.zero,
+                      iconSize: 20,
+                      icon: Icon(
+                        bloqueados[index] ? Icons.lock : Icons.lock_open,
+                        color: bloqueados[index] ? Colors.red : Colors.grey,
+                      ),
+                      onPressed: () => toggleBloqueo(index),
+                    ),
+                  ),
+                ],
+              );
+            }),
+          ),
+          const SizedBox(height: 4),
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 12,
+            runSpacing: 8,
+            children: [
+              ElevatedButton.icon(
+                onPressed: generarNumero,
+                icon: const Icon(Icons.casino),
+                label: const Text('GENERAR'),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF1B5E20),
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 24,
+                    vertical: 12,
+                  ),
+                ),
+              ),
+              OutlinedButton.icon(
+                onPressed: () {
+                  Clipboard.setData(ClipboardData(text: numeroActual));
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text('Copiado: $numeroActual')),
+                  );
+                },
+                icon: const Icon(Icons.copy),
+                label: const Text('COPIAR'),
+              ),
+              OutlinedButton.icon(
+                onPressed: () => _guardarCombinacion(numeroActual),
+                icon: const Icon(Icons.bookmark_add_outlined),
+                label: const Text('GUARDAR'),
+              ),
+            ],
           ),
         ],
       ),
@@ -602,173 +834,61 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final historialOrdenado = List<Sorteo>.from(historial)
       ..sort((a, b) => b.fecha.compareTo(a.fecha));
 
-    return DefaultTabController(
-      length: 2,
-      child: Scaffold(
-        appBar: AppBar(
-          title: const Text('Cupón Diario ONCE'),
-          backgroundColor: const Color(0xFF1B5E20),
-          foregroundColor: Colors.white,
-          actions: [
-            IconButton(
-              tooltip:
-                  'Combinaciones guardadas (${combinacionesGuardadas.length})',
-              icon: const Icon(Icons.bookmarks_outlined),
-              onPressed: _abrirCombinacionesGuardadas,
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              child: Chip(
-                label: Text(
-                  enLinea ? 'Online' : 'Local',
-                  style: const TextStyle(fontSize: 12, color: Colors.white),
-                ),
-                backgroundColor:
-                    enLinea ? Colors.green[700] : Colors.orange[800],
-              ),
-            ),
-            IconButton(icon: const Icon(Icons.refresh), onPressed: cargarDatos),
-          ],
-          bottom: const TabBar(
-            tabs: [
-              Tab(text: 'Estadísticas'),
-              Tab(text: 'Historial'),
-            ],
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Cupón Diario ONCE'),
+        backgroundColor: const Color(0xFF1B5E20),
+        foregroundColor: Colors.white,
+        actions: [
+          IconButton(
+            tooltip:
+                'Combinaciones guardadas (${combinacionesGuardadas.length})',
+            icon: const Icon(Icons.bookmarks_outlined),
+            onPressed: _abrirCombinacionesGuardadas,
           ),
-        ),
-        body: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-              child: Column(
-                children: [
-                  const Text(
-                    'Fija hasta 3 números con el candado y genera el resto:',
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 12),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                    children: List.generate(5, (index) {
-                      return Column(
-                        children: [
-                          SizedBox(
-                            width: 48,
-                            child: Container(
-                              decoration: BoxDecoration(
-                                border: Border.all(
-                                  color: bloqueados[index]
-                                      ? Colors.red
-                                      : Colors.green,
-                                  width: 2,
-                                ),
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              child: DropdownButton<int>(
-                                value: digitos[index],
-                                isExpanded: true,
-                                iconSize: 14,
-                                alignment: Alignment.center,
-                                underline: const SizedBox(),
-                                items: List.generate(10, (n) {
-                                  return DropdownMenuItem(
-                                    value: n,
-                                    child: Center(
-                                      child: Text(
-                                        '$n',
-                                        style: const TextStyle(
-                                          fontSize: 26,
-                                          fontWeight: FontWeight.bold,
-                                        ),
-                                      ),
-                                    ),
-                                  );
-                                }),
-                                onChanged: (val) {
-                                  if (val != null) {
-                                    setState(() {
-                                      digitos[index] = val;
-                                      if (!bloqueados[index] &&
-                                          bloqueados.where((b) => b).length <
-                                              3) {
-                                        bloqueados[index] = true;
-                                      }
-                                    });
-                                  }
-                                },
-                              ),
-                            ),
-                          ),
-                          SizedBox(
-                            width: 48,
-                            height: 40,
-                            child: IconButton(
-                              padding: EdgeInsets.zero,
-                              iconSize: 20,
-                              icon: Icon(
-                                bloqueados[index]
-                                    ? Icons.lock
-                                    : Icons.lock_open,
-                                color: bloqueados[index]
-                                    ? Colors.red
-                                    : Colors.grey,
-                              ),
-                              onPressed: () => toggleBloqueo(index),
-                            ),
-                          ),
-                        ],
-                      );
-                    }),
-                  ),
-                  const SizedBox(height: 4),
-                  Wrap(
-                    alignment: WrapAlignment.center,
-                    spacing: 12,
-                    runSpacing: 8,
-                    children: [
-                      ElevatedButton.icon(
-                        onPressed: generarNumero,
-                        icon: const Icon(Icons.casino),
-                        label: const Text('GENERAR'),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF1B5E20),
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 24,
-                            vertical: 12,
-                          ),
-                        ),
-                      ),
-                      OutlinedButton.icon(
-                        onPressed: () {
-                          Clipboard.setData(ClipboardData(text: numeroActual));
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text('Copiado: $numeroActual')),
-                          );
-                        },
-                        icon: const Icon(Icons.copy),
-                        label: const Text('COPIAR'),
-                      ),
-                      OutlinedButton.icon(
-                        onPressed: () => _guardarCombinacion(numeroActual),
-                        icon: const Icon(Icons.bookmark_add_outlined),
-                        label: const Text('GUARDAR'),
-                      ),
-                    ],
-                  ),
-                ],
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: Chip(
+              label: Text(
+                enLinea ? 'Online' : 'Local',
+                style: const TextStyle(fontSize: 12, color: Colors.white),
               ),
+              backgroundColor: enLinea ? Colors.green[700] : Colors.orange[800],
             ),
-            Expanded(
-              child: TabBarView(
-                children: [
-                  _buildEstadisticasTab(stats),
-                  _buildHistorialTab(historialOrdenado),
-                ],
-              ),
-            ),
-          ],
-        ),
+          ),
+          IconButton(icon: const Icon(Icons.refresh), onPressed: cargarDatos),
+        ],
+      ),
+      body: IndexedStack(
+        index: _paginaSeleccionada,
+        children: [
+          _buildGenerador(numeroActual),
+          _buildEstadisticasTab(stats),
+          _buildHistorialTab(historialOrdenado),
+        ],
+      ),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: _paginaSeleccionada,
+        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+        onDestinationSelected: (index) =>
+            setState(() => _paginaSeleccionada = index),
+        destinations: const [
+          NavigationDestination(
+            icon: Icon(Icons.casino_outlined),
+            selectedIcon: Icon(Icons.casino),
+            label: 'Generar',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.bar_chart_outlined),
+            selectedIcon: Icon(Icons.bar_chart),
+            label: 'Estadísticas',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.history_outlined),
+            selectedIcon: Icon(Icons.history),
+            label: 'Historial',
+          ),
+        ],
       ),
     );
   }

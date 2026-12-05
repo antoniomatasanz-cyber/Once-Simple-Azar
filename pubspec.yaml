@@ -1,7 +1,7 @@
 name: once_simple_azar
 description: Generador y estadisticas del Cupon ONCE
 publish_to: 'none'
-version: 1.0.3+4
+version: 1.0.4+5
 
 environment:
   sdk: '>=3.0.0 <4.0.0'
@@ -23,14 +23,16 @@ flutter:
   uses-material-design: true
   assets:
     - assets/logo.png
+    - assets/app_icon.png
+    - historial_once.json
 
 flutter_launcher_icons:
   android: "launcher_icon"
   ios: false
-  image_path: "assets/logo.png"
+  image_path: "assets/app_icon.png"
 
 flutter_native_splash:
   color: "#1B5E20"
-  image: "assets/logo.png"
+  image: "assets/app_icon.png"
   android: true
   ios: false

@@ -24,16 +24,20 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     await tester.pumpWidget(const CuponOnceApp());
+    await tester.pump(const Duration(seconds: 2));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), '1234');
     await tester.tap(find.text('CONTINUAR'));
     await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 9));
+    await tester.pumpAndSettle();
 
     await tester.tap(find.text('Historial'));
     await tester.pumpAndSettle();
-    expect(find.text('Cupón Diario'), findsOneWidget);
-    expect(find.text('Cuponazo'), findsOneWidget);
-    expect(find.text('Sueldazo Fin de Semana'), findsOneWidget);
+    expect(
+      find.text('Fija hasta 3 números con el candado y genera el resto:'),
+      findsNothing,
+    );
 
     final filtros = find.byType(DropdownButtonFormField<String>);
     expect(filtros, findsNWidgets(2));
@@ -44,5 +48,13 @@ void main() {
 
     expect(find.text('94343'), findsOneWidget);
     expect(find.text('42289'), findsNothing);
+
+    await tester.tap(filtros.last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('septiembre 2026').last);
+    await tester.pumpAndSettle();
+
+    expect(find.text('42048'), findsOneWidget);
+    expect(find.text('94343'), findsNothing);
   });
 }

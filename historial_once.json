@@ -1,32 +1,572 @@
 [
-  {
-    "fecha": "2026-12-04",
-    "tipo": "Cuponazo",
-    "numero": "42289",
-    "serie": "128"
-  },
-  {
-    "fecha": "2026-12-03",
-    "tipo": "Cupón Diario",
-    "numero": "37059",
-    "serie": "047"
-  },
-  {
-    "fecha": "2026-12-02",
-    "tipo": "Cupón Diario",
-    "numero": "59805",
-    "serie": "046"
-  },
-  {
-    "fecha": "2026-12-01",
-    "tipo": "Cupón Diario",
-    "numero": "93116",
-    "serie": "003"
-  },
-  {
-    "fecha": "2026-11-29",
-    "tipo": "Sueldazo Fin de Semana",
-    "numero": "94343",
-    "serie": "050"
-  }
+    {
+        "fecha":  "2026-12-04",
+        "tipo":  "Cuponazo",
+        "numero":  "42289",
+        "serie":  "128"
+    },
+    {
+        "fecha":  "2026-12-03",
+        "tipo":  "Cupón Diario",
+        "numero":  "37059",
+        "serie":  "047"
+    },
+    {
+        "fecha":  "2026-12-02",
+        "tipo":  "Cupón Diario",
+        "numero":  "59805",
+        "serie":  "046"
+    },
+    {
+        "fecha":  "2026-12-01",
+        "tipo":  "Cupón Diario",
+        "numero":  "93116",
+        "serie":  "003"
+    },
+    {
+        "fecha":  "2026-11-30",
+        "tipo":  "Cupón Diario",
+        "numero":  "05299",
+        "serie":  "011"
+    },
+    {
+        "fecha":  "2026-11-29",
+        "tipo":  "Sueldazo Fin de Semana",
+        "numero":  "94343",
+        "serie":  "050"
+    },
+    {
+        "fecha":  "2026-11-28",
+        "tipo":  "Sueldazo Fin de Semana",
+        "numero":  "68741",
+        "serie":  "028"
+    },
+    {
+        "fecha":  "2026-11-27",
+        "tipo":  "Cuponazo",
+        "numero":  "63265",
+        "serie":  "108"
+    },
+    {
+        "fecha":  "2026-11-26",
+        "tipo":  "Cupón Diario",
+        "numero":  "29513",
+        "serie":  "038"
+    },
+    {
+        "fecha":  "2026-11-25",
+        "tipo":  "Cupón Diario",
+        "numero":  "80431",
+        "serie":  "011"
+    },
+    {
+        "fecha":  "2026-11-24",
+        "tipo":  "Cupón Diario",
+        "numero":  "06468",
+        "serie":  "009"
+    },
+    {
+        "fecha":  "2026-11-23",
+        "tipo":  "Cupón Diario",
+        "numero":  "50838",
+        "serie":  "020"
+    },
+    {
+        "fecha":  "2026-11-22",
+        "tipo":  "Sueldazo Fin de Semana",
+        "numero":  "95519",
+        "serie":  "054"
+    },
+    {
+        "fecha":  "2026-11-21",
+        "tipo":  "Sueldazo Fin de Semana",
+        "numero":  "69775",
+        "serie":  "047"
+    },
+    {
+        "fecha":  "2026-11-20",
+        "tipo":  "Cuponazo",
+        "numero":  "65988",
+        "serie":  "079"
+    },
+    {
+        "fecha":  "2026-11-19",
+        "tipo":  "Cupón Diario",
+        "numero":  "58791",
+        "serie":  "026"
+    },
+    {
+        "fecha":  "2026-11-18",
+        "tipo":  "Cupón Diario",
+        "numero":  "78292",
+        "serie":  "034"
+    },
+    {
+        "fecha":  "2026-11-17",
+        "tipo":  "Cupón Diario",
+        "numero":  "01279",
+        "serie":  "034"
+    },
+    {
+        "fecha":  "2026-11-16",
+        "tipo":  "Cupón Diario",
+        "numero":  "40273",
+        "serie":  "040"
+    },
+    {
+        "fecha":  "2026-11-15",
+        "tipo":  "Sueldazo Fin de Semana",
+        "numero":  "65209",
+        "serie":  "034"
+    },
+    {
+        "fecha":  "2026-11-14",
+        "tipo":  "Sueldazo Fin de Semana",
+        "numero":  "08335",
+        "serie":  "022"
+    },
+    {
+        "fecha":  "2026-11-13",
+        "tipo":  "Cuponazo",
+        "numero":  "34889",
+        "serie":  "091"
+    },
+    {
+        "fecha":  "2026-11-12",
+        "tipo":  "Cupón Diario",
+        "numero":  "23572",
+        "serie":  "040"
+    },
+    {
+        "fecha":  "2026-11-11",
+        "tipo":  "Cupón Diario",
+        "numero":  "54159",
+        "serie":  "025"
+    },
+    {
+        "fecha":  "2026-11-10",
+        "tipo":  "Cupón Diario",
+        "numero":  "99495",
+        "serie":  "017"
+    },
+    {
+        "fecha":  "2026-11-09",
+        "tipo":  "Cupón Diario",
+        "numero":  "78905",
+        "serie":  "022"
+    },
+    {
+        "fecha":  "2026-11-08",
+        "tipo":  "Sueldazo Fin de Semana",
+        "numero":  "27764",
+        "serie":  "019"
+    },
+    {
+        "fecha":  "2026-11-07",
+        "tipo":  "Sueldazo Fin de Semana",
+        "numero":  "65933",
+        "serie":  "034"
+    },
+    {
+        "fecha":  "2026-11-06",
+        "tipo":  "Cuponazo",
+        "numero":  "49653",
+        "serie":  "013"
+    },
+    {
+        "fecha":  "2026-11-05",
+        "tipo":  "Cupón Diario",
+        "numero":  "50248",
+        "serie":  "044"
+    },
+    {
+        "fecha":  "2026-11-04",
+        "tipo":  "Cupón Diario",
+        "numero":  "24988",
+        "serie":  "050"
+    },
+    {
+        "fecha":  "2026-11-03",
+        "tipo":  "Cupón Diario",
+        "numero":  "16332",
+        "serie":  "031"
+    },
+    {
+        "fecha":  "2026-11-02",
+        "tipo":  "Cupón Diario",
+        "numero":  "53083",
+        "serie":  "002"
+    },
+    {
+        "fecha":  "2026-11-01",
+        "tipo":  "Sueldazo Fin de Semana",
+        "numero":  "19185",
+        "serie":  "006"
+    },
+    {
+        "fecha":  "2026-10-31",
+        "tipo":  "Sueldazo Fin de Semana",
+        "numero":  "40606",
+        "serie":  "044"
+    },
+    {
+        "fecha":  "2026-10-30",
+        "tipo":  "Cuponazo",
+        "numero":  "38661",
+        "serie":  "088"
+    },
+    {
+        "fecha":  "2026-10-29",
+        "tipo":  "Cupón Diario",
+        "numero":  "61177",
+        "serie":  "019"
+    },
+    {
+        "fecha":  "2026-10-28",
+        "tipo":  "Cupón Diario",
+        "numero":  "11561",
+        "serie":  "012"
+    },
+    {
+        "fecha":  "2026-10-27",
+        "tipo":  "Cupón Diario",
+        "numero":  "41996",
+        "serie":  "011"
+    },
+    {
+        "fecha":  "2026-10-26",
+        "tipo":  "Cupón Diario",
+        "numero":  "22589",
+        "serie":  "021"
+    },
+    {
+        "fecha":  "2026-10-25",
+        "tipo":  "Sueldazo Fin de Semana",
+        "numero":  "10104",
+        "serie":  "011"
+    },
+    {
+        "fecha":  "2026-10-24",
+        "tipo":  "Sueldazo Fin de Semana",
+        "numero":  "63071",
+        "serie":  "021"
+    },
+    {
+        "fecha":  "2026-10-23",
+        "tipo":  "Cuponazo",
+        "numero":  "21146",
+        "serie":  "030"
+    },
+    {
+        "fecha":  "2026-10-22",
+        "tipo":  "Cupón Diario",
+        "numero":  "50084",
+        "serie":  "018"
+    },
+    {
+        "fecha":  "2026-10-21",
+        "tipo":  "Cupón Diario",
+        "numero":  "58374",
+        "serie":  "043"
+    },
+    {
+        "fecha":  "2026-10-20",
+        "tipo":  "Cupón Diario",
+        "numero":  "21747",
+        "serie":  "005"
+    },
+    {
+        "fecha":  "2026-10-19",
+        "tipo":  "Cupón Diario",
+        "numero":  "96269",
+        "serie":  "020"
+    },
+    {
+        "fecha":  "2026-10-18",
+        "tipo":  "Sueldazo Fin de Semana",
+        "numero":  "08542",
+        "serie":  "043"
+    },
+    {
+        "fecha":  "2026-10-17",
+        "tipo":  "Sueldazo Fin de Semana",
+        "numero":  "21609",
+        "serie":  "019"
+    },
+    {
+        "fecha":  "2026-10-16",
+        "tipo":  "Cuponazo",
+        "numero":  "52532",
+        "serie":  "092"
+    },
+    {
+        "fecha":  "2026-10-15",
+        "tipo":  "Cupón Diario",
+        "numero":  "16989",
+        "serie":  "042"
+    },
+    {
+        "fecha":  "2026-10-14",
+        "tipo":  "Cupón Diario",
+        "numero":  "71766",
+        "serie":  "044"
+    },
+    {
+        "fecha":  "2026-10-13",
+        "tipo":  "Cupón Diario",
+        "numero":  "27587",
+        "serie":  "029"
+    },
+    {
+        "fecha":  "2026-10-12",
+        "tipo":  "Cupón Diario",
+        "numero":  "36694",
+        "serie":  "024"
+    },
+    {
+        "fecha":  "2026-10-11",
+        "tipo":  "Sueldazo Fin de Semana",
+        "numero":  "67394",
+        "serie":  "013"
+    },
+    {
+        "fecha":  "2026-10-10",
+        "tipo":  "Sueldazo Fin de Semana",
+        "numero":  "57877",
+        "serie":  "034"
+    },
+    {
+        "fecha":  "2026-10-09",
+        "tipo":  "Cuponazo",
+        "numero":  "78408",
+        "serie":  "086"
+    },
+    {
+        "fecha":  "2026-10-08",
+        "tipo":  "Cupón Diario",
+        "numero":  "89260",
+        "serie":  "030"
+    },
+    {
+        "fecha":  "2026-10-07",
+        "tipo":  "Cupón Diario",
+        "numero":  "01048",
+        "serie":  "026"
+    },
+    {
+        "fecha":  "2026-10-06",
+        "tipo":  "Cupón Diario",
+        "numero":  "22910",
+        "serie":  "028"
+    },
+    {
+        "fecha":  "2026-10-05",
+        "tipo":  "Cupón Diario",
+        "numero":  "04391",
+        "serie":  "021"
+    },
+    {
+        "fecha":  "2026-10-04",
+        "tipo":  "Sueldazo Fin de Semana",
+        "numero":  "28174",
+        "serie":  "007"
+    },
+    {
+        "fecha":  "2026-10-03",
+        "tipo":  "Sueldazo Fin de Semana",
+        "numero":  "25456",
+        "serie":  "035"
+    },
+    {
+        "fecha":  "2026-10-02",
+        "tipo":  "Cuponazo",
+        "numero":  "21693",
+        "serie":  "065"
+    },
+    {
+        "fecha":  "2026-10-01",
+        "tipo":  "Cupón Diario",
+        "numero":  "12040",
+        "serie":  "011"
+    },
+    {
+        "fecha":  "2026-09-30",
+        "tipo":  "Cupón Diario",
+        "numero":  "42048",
+        "serie":  "049"
+    },
+    {
+        "fecha":  "2026-09-29",
+        "tipo":  "Cupón Diario",
+        "numero":  "92588",
+        "serie":  "004"
+    },
+    {
+        "fecha":  "2026-09-28",
+        "tipo":  "Cupón Diario",
+        "numero":  "50100",
+        "serie":  "027"
+    },
+    {
+        "fecha":  "2026-09-27",
+        "tipo":  "Sueldazo Fin de Semana",
+        "numero":  "12435",
+        "serie":  "007"
+    },
+    {
+        "fecha":  "2026-09-26",
+        "tipo":  "Sueldazo Fin de Semana",
+        "numero":  "94011",
+        "serie":  "005"
+    },
+    {
+        "fecha":  "2026-09-25",
+        "tipo":  "Cuponazo",
+        "numero":  "12061",
+        "serie":  "093"
+    },
+    {
+        "fecha":  "2026-09-24",
+        "tipo":  "Cupón Diario",
+        "numero":  "35972",
+        "serie":  "044"
+    },
+    {
+        "fecha":  "2026-09-23",
+        "tipo":  "Cupón Diario",
+        "numero":  "60332",
+        "serie":  "002"
+    },
+    {
+        "fecha":  "2026-09-22",
+        "tipo":  "Cupón Diario",
+        "numero":  "77420",
+        "serie":  "050"
+    },
+    {
+        "fecha":  "2026-09-21",
+        "tipo":  "Cupón Diario",
+        "numero":  "99536",
+        "serie":  "026"
+    },
+    {
+        "fecha":  "2026-09-20",
+        "tipo":  "Sueldazo Fin de Semana",
+        "numero":  "83473",
+        "serie":  "048"
+    },
+    {
+        "fecha":  "2026-09-19",
+        "tipo":  "Sueldazo Fin de Semana",
+        "numero":  "99407",
+        "serie":  "035"
+    },
+    {
+        "fecha":  "2026-09-18",
+        "tipo":  "Cuponazo",
+        "numero":  "44982",
+        "serie":  "097"
+    },
+    {
+        "fecha":  "2026-09-17",
+        "tipo":  "Cupón Diario",
+        "numero":  "88418",
+        "serie":  "013"
+    },
+    {
+        "fecha":  "2026-09-16",
+        "tipo":  "Cupón Diario",
+        "numero":  "33548",
+        "serie":  "032"
+    },
+    {
+        "fecha":  "2026-09-15",
+        "tipo":  "Cupón Diario",
+        "numero":  "55283",
+        "serie":  "022"
+    },
+    {
+        "fecha":  "2026-09-14",
+        "tipo":  "Cupón Diario",
+        "numero":  "44033",
+        "serie":  "022"
+    },
+    {
+        "fecha":  "2026-09-13",
+        "tipo":  "Sueldazo Fin de Semana",
+        "numero":  "33549",
+        "serie":  "019"
+    },
+    {
+        "fecha":  "2026-09-12",
+        "tipo":  "Sueldazo Fin de Semana",
+        "numero":  "58939",
+        "serie":  "024"
+    },
+    {
+        "fecha":  "2026-09-11",
+        "tipo":  "Cuponazo",
+        "numero":  "94543",
+        "serie":  "103"
+    },
+    {
+        "fecha":  "2026-09-10",
+        "tipo":  "Cupón Diario",
+        "numero":  "58538",
+        "serie":  "017"
+    },
+    {
+        "fecha":  "2026-09-09",
+        "tipo":  "Cupón Diario",
+        "numero":  "65545",
+        "serie":  "031"
+    },
+    {
+        "fecha":  "2026-09-08",
+        "tipo":  "Cupón Diario",
+        "numero":  "18445",
+        "serie":  "008"
+    },
+    {
+        "fecha":  "2026-09-07",
+        "tipo":  "Cupón Diario",
+        "numero":  "65614",
+        "serie":  "033"
+    },
+    {
+        "fecha":  "2026-09-06",
+        "tipo":  "Sueldazo Fin de Semana",
+        "numero":  "79998",
+        "serie":  "005"
+    },
+    {
+        "fecha":  "2026-09-05",
+        "tipo":  "Sueldazo Fin de Semana",
+        "numero":  "20999",
+        "serie":  "054"
+    },
+    {
+        "fecha":  "2026-09-04",
+        "tipo":  "Cuponazo",
+        "numero":  "29368",
+        "serie":  "084"
+    },
+    {
+        "fecha":  "2026-09-03",
+        "tipo":  "Cupón Diario",
+        "numero":  "41258",
+        "serie":  "038"
+    },
+    {
+        "fecha":  "2026-09-02",
+        "tipo":  "Cupón Diario",
+        "numero":  "56878",
+        "serie":  "017"
+    },
+    {
+        "fecha":  "2026-09-01",
+        "tipo":  "Cupón Diario",
+        "numero":  "61167",
+        "serie":  "020"
+    }
 ]

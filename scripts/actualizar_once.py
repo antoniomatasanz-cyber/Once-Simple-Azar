@@ -1,14 +1,15 @@
 import json
 import re
 import urllib.request
-from datetime import datetime, timedelta
-from urllib.parse import urlparse
+from datetime import date, datetime, timedelta
+from urllib.parse import urlencode, urlparse
 
 from bs4 import BeautifulSoup
 
 
 ARCHIVO_JSON = "historial_once.json"
 URL_RESULTADOS = "https://www.juegosonce.es/resultados-ultimos-sorteos-once"
+URL_HISTORICO = "https://www.juegosonce.es/historico-resultados-cupones-once"
 PRODUCTOS = {
     "ORD": "Cupón Diario",
     "VIE": "Cuponazo",
@@ -88,8 +89,90 @@ def obtener_ultimos_sorteos():
     return parsear_resultados(html)
 
 
+def parsear_resultados_mes(html, anio, mes):
+    soup = BeautifulSoup(html, "html.parser")
+    resultados = []
+    patron_fecha = re.compile(
+        r"\b(?:lunes|martes|miércoles|jueves|viernes|sábado|domingo)"
+        r"\s+(\d{1,2})\s+de\s+([a-záéíóú]+)\b",
+        re.IGNORECASE,
+    )
+
+    for codigo, tipo in PRODUCTOS.items():
+        for tarjeta in soup.select(f".detresult > div.{codigo}"):
+            numero = tarjeta.select_one(".num")
+            serie = tarjeta.select_one(".sequence")
+            texto = tarjeta.get_text(" ", strip=True)
+            coincidencia = patron_fecha.search(texto)
+            numero_texto = numero.get_text(strip=True) if numero else ""
+            serie_texto = serie.get_text(strip=True) if serie else ""
+            if (
+                not re.fullmatch(r"\d{5}", numero_texto)
+                or not re.fullmatch(r"\d{3}", serie_texto)
+                or coincidencia is None
+            ):
+                raise ValueError(f"Resultado mensual incompleto para {tipo}")
+
+            dia, mes_nombre = coincidencia.groups()
+            if MESES.get(mes_nombre.lower()) != mes:
+                raise ValueError(f"Fecha no válida para {tipo}: {texto}")
+
+            resultados.append(
+                {
+                    "fecha": date(anio, mes, int(dia)).isoformat(),
+                    "tipo": tipo,
+                    "numero": numero_texto,
+                    "serie": serie_texto,
+                }
+            )
+
+    if not resultados:
+        raise ValueError(f"No se encontraron sorteos para {mes:02d}/{anio}")
+    return sorted(
+        resultados,
+        key=lambda sorteo: (sorteo["fecha"], sorteo["tipo"]),
+        reverse=True,
+    )
+
+
+def obtener_resultados_mes(anio, mes):
+    parametros = urlencode({"mes": mes, "anio": anio})
+    solicitud = urllib.request.Request(
+        f"{URL_HISTORICO}?{parametros}",
+        headers={"User-Agent": "Mozilla/5.0"},
+    )
+    with urllib.request.urlopen(solicitud, timeout=15) as respuesta:
+        html = respuesta.read().decode("utf-8")
+    return parsear_resultados_mes(html, anio, mes)
+
+
+def obtener_sorteos_en_rango(fecha_inicio, fecha_fin):
+    if fecha_inicio > fecha_fin:
+        raise ValueError("La fecha inicial no puede ser posterior a la final")
+
+    resultados = []
+    anio, mes = fecha_inicio.year, fecha_inicio.month
+    while (anio, mes) <= (fecha_fin.year, fecha_fin.month):
+        for sorteo in obtener_resultados_mes(anio, mes):
+            fecha_sorteo = date.fromisoformat(sorteo["fecha"])
+            if fecha_inicio <= fecha_sorteo <= fecha_fin:
+                resultados.append(sorteo)
+        if mes == 12:
+            anio, mes = anio + 1, 1
+        else:
+            mes += 1
+
+    return sorted(
+        resultados,
+        key=lambda sorteo: (sorteo["fecha"], sorteo["tipo"]),
+        reverse=True,
+    )
+
+
 def actualizar_base_datos():
-    nuevos_sorteos = obtener_ultimos_sorteos()
+    fecha_hasta = datetime.now().date()
+    fecha_limite = fecha_hasta - timedelta(days=95)
+    nuevos_sorteos = obtener_sorteos_en_rango(fecha_limite, fecha_hasta)
 
     try:
         with open(ARCHIVO_JSON, "r", encoding="utf-8") as archivo:
@@ -109,11 +192,12 @@ def actualizar_base_datos():
             f"{sorteo['numero']} serie {sorteo['serie']}"
         )
 
-    fecha_limite = (datetime.now() - timedelta(days=95)).date().isoformat()
+    fecha_limite_texto = fecha_limite.isoformat()
+    fecha_hasta_texto = fecha_hasta.isoformat()
     datos_actualizados = [
         sorteo
         for sorteo in sorteos_por_fecha.values()
-        if sorteo["fecha"] >= fecha_limite
+        if fecha_limite_texto <= sorteo["fecha"] <= fecha_hasta_texto
     ]
     datos_actualizados.sort(
         key=lambda sorteo: (sorteo["fecha"], sorteo["tipo"]),
