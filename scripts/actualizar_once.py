@@ -1,53 +1,128 @@
 import json
 import re
-from datetime import datetime, timedelta
 import urllib.request
+from datetime import datetime, timedelta
+from urllib.parse import urlparse
+
 from bs4 import BeautifulSoup
 
-ARCHIVO_JSON = "historial_once.json"
-URL_OFICIAL = "https://juegosonce.es"
 
-def obtener_ultimo_sorteo():
-    headers = {
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
-    }
-    req = urllib.request.Request(URL_OFICIAL, headers=headers)
-    
-    try:
-        with urllib.request.urlopen(req, timeout=15) as response:
-            html = response.read().decode("utf-8")
-            soup = BeautifulSoup(html, "html.parser")
-            texto = soup.get_text(" ", strip=True)
-            coincidencia = re.search(r"Número premiado\s*(?:R\s*R\s*)?(\d{5})", texto)
-            if coincidencia:
-                return coincidencia.group(1)
-    except Exception as e:
-        print(f"Error al conectar con JuegosONCE: {e}")
-    return None
+ARCHIVO_JSON = "historial_once.json"
+URL_RESULTADOS = "https://www.juegosonce.es/resultados-ultimos-sorteos-once"
+PRODUCTOS = {
+    "ORD": "Cupón Diario",
+    "VIE": "Cuponazo",
+    "DOM": "Sueldazo Fin de Semana",
+}
+MESES = {
+    "enero": 1,
+    "febrero": 2,
+    "marzo": 3,
+    "abril": 4,
+    "mayo": 5,
+    "junio": 6,
+    "julio": 7,
+    "agosto": 8,
+    "septiembre": 9,
+    "octubre": 10,
+    "noviembre": 11,
+    "diciembre": 12,
+}
+
+
+def fecha_desde_enlace(enlace):
+    ruta = urlparse(enlace).path
+    coincidencia = re.search(r"-(\d{2})-([a-z]+)-(\d{4})$", ruta)
+    if not coincidencia:
+        raise ValueError(f"No se reconoce la fecha del enlace: {enlace}")
+
+    dia, mes_nombre, anio = coincidencia.groups()
+    mes = MESES.get(mes_nombre)
+    if mes is None:
+        raise ValueError(f"Mes no reconocido en el enlace: {enlace}")
+    return datetime(int(anio), mes, int(dia)).date().isoformat()
+
+
+def parsear_resultados(html):
+    soup = BeautifulSoup(html, "html.parser")
+    resultados = []
+
+    for codigo, tipo in PRODUCTOS.items():
+        tarjeta = soup.select_one(f".detresult > div.{codigo}")
+        if tarjeta is None:
+            continue
+
+        numero = tarjeta.select_one(".num")
+        serie = tarjeta.select_one(".sequence")
+        enlace = tarjeta.select_one('.detalle_compra a[href*="resultados-"]')
+        numero_texto = numero.get_text(strip=True) if numero else ""
+        serie_texto = serie.get_text(strip=True) if serie else ""
+        if (
+            not re.fullmatch(r"\d{5}", numero_texto)
+            or not re.fullmatch(r"\d{3}", serie_texto)
+            or enlace is None
+        ):
+            raise ValueError(f"Resultado incompleto para {tipo}")
+
+        resultados.append(
+            {
+                "fecha": fecha_desde_enlace(enlace["href"]),
+                "tipo": tipo,
+                "numero": numero_texto,
+                "serie": serie_texto,
+            }
+        )
+
+    if not resultados:
+        raise ValueError("No se encontraron resultados de sorteos en la página")
+    return resultados
+
+
+def obtener_ultimos_sorteos():
+    solicitud = urllib.request.Request(
+        URL_RESULTADOS,
+        headers={"User-Agent": "Mozilla/5.0"},
+    )
+    with urllib.request.urlopen(solicitud, timeout=15) as respuesta:
+        html = respuesta.read().decode("utf-8")
+    return parsear_resultados(html)
+
 
 def actualizar_base_datos():
-    numero = obtener_ultimo_sorteo()
-    if not numero:
-        print("No se pudo extraer un número nuevo hoy.")
-        return
+    nuevos_sorteos = obtener_ultimos_sorteos()
 
     try:
-        with open(ARCHIVO_JSON, "r", encoding="utf-8") as f:
-            datos = json.load(f)
+        with open(ARCHIVO_JSON, "r", encoding="utf-8") as archivo:
+            datos = json.load(archivo)
     except FileNotFoundError:
         datos = []
 
-    hoy = datetime.now().strftime("%Y-%m-%d")
+    sorteos_por_fecha = {}
+    for sorteo in datos:
+        sorteo.setdefault("tipo", "Cupón Diario")
+        sorteos_por_fecha[(sorteo["fecha"], sorteo["tipo"])] = sorteo
 
-    if not any(d["fecha"] == hoy and d["numero"] == numero for d in datos):
-        datos.insert(0, {"fecha": hoy, "numero": numero})
-        print(f"Añadido sorteo {hoy}: {numero}")
+    for sorteo in nuevos_sorteos:
+        sorteos_por_fecha[(sorteo["fecha"], sorteo["tipo"])] = sorteo
+        print(
+            f"Actualizado {sorteo['tipo']} del {sorteo['fecha']}: "
+            f"{sorteo['numero']} serie {sorteo['serie']}"
+        )
 
-    limite = (datetime.now() - timedelta(days=95)).strftime("%Y-%m-%d")
-    datos = [d for d in datos if d["fecha"] >= limite]
+    fecha_limite = (datetime.now() - timedelta(days=95)).date().isoformat()
+    datos_actualizados = [
+        sorteo
+        for sorteo in sorteos_por_fecha.values()
+        if sorteo["fecha"] >= fecha_limite
+    ]
+    datos_actualizados.sort(
+        key=lambda sorteo: (sorteo["fecha"], sorteo["tipo"]),
+        reverse=True,
+    )
 
-    with open(ARCHIVO_JSON, "w", encoding="utf-8") as f:
-        json.dump(datos, f, indent=2, ensure_ascii=False)
+    with open(ARCHIVO_JSON, "w", encoding="utf-8") as archivo:
+        json.dump(datos_actualizados, archivo, indent=2, ensure_ascii=False)
+
 
 if __name__ == "__main__":
     actualizar_base_datos()

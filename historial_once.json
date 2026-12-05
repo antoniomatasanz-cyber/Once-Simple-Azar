@@ -1,5 +1,32 @@
 [
-  { "fecha": "2026-12-03", "numero": "59805" },
-  { "fecha": "2026-12-02", "numero": "93116" },
-  { "fecha": "2026-12-01", "numero": "05299" }
+  {
+    "fecha": "2026-12-04",
+    "tipo": "Cuponazo",
+    "numero": "42289",
+    "serie": "128"
+  },
+  {
+    "fecha": "2026-12-03",
+    "tipo": "Cupón Diario",
+    "numero": "37059",
+    "serie": "047"
+  },
+  {
+    "fecha": "2026-12-02",
+    "tipo": "Cupón Diario",
+    "numero": "59805",
+    "serie": "046"
+  },
+  {
+    "fecha": "2026-12-01",
+    "tipo": "Cupón Diario",
+    "numero": "93116",
+    "serie": "003"
+  },
+  {
+    "fecha": "2026-11-29",
+    "tipo": "Sueldazo Fin de Semana",
+    "numero": "94343",
+    "serie": "050"
+  }
 ]
