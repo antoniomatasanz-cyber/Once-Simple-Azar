@@ -1,5 +1,11 @@
 [
   {
+    "fecha": "2026-12-05",
+    "tipo": "Sueldazo Fin de Semana",
+    "numero": "09889",
+    "serie": "014"
+  },
+  {
     "fecha": "2026-12-04",
     "tipo": "Cuponazo",
     "numero": "42289",
