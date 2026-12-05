@@ -67,10 +67,32 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   static const String _pinCredentialKey = 'once_pin_credential';
   static const String _combinacionesKey = 'once_combinaciones_guardadas';
   static const int _maxCombinacionesGuardadas = 100;
+  static const List<String> _nombresMeses = [
+    'enero',
+    'febrero',
+    'marzo',
+    'abril',
+    'mayo',
+    'junio',
+    'julio',
+    'agosto',
+    'septiembre',
+    'octubre',
+    'noviembre',
+    'diciembre',
+  ];
+  static const List<String> _tiposSorteo = [
+    'Todos',
+    'Cupón Diario',
+    'Cuponazo',
+    'Sueldazo Fin de Semana',
+  ];
 
   List<int> digitos = List.filled(5, 0);
   List<bool> bloqueados = List.filled(5, false);
   int diasFiltro = 7;
+  String _tipoFiltroHistorial = 'Todos';
+  String _mesFiltroHistorial = 'todos';
   bool cargando = true;
   bool enLinea = false;
   bool _seguridadCargando = true;
@@ -219,10 +241,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         final preferencias = await SharedPreferences.getInstance();
         final sal = _crearSal();
         final hash = _hashPin(pin, sal);
-        if (!await preferencias.setString(
-          _pinCredentialKey,
-          '$sal:$hash',
-        )) {
+        if (!await preferencias.setString(_pinCredentialKey, '$sal:$hash')) {
           throw StateError('No se pudo guardar el PIN en este dispositivo.');
         }
         if (!mounted) return;
@@ -370,6 +389,194 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     return conteo.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
   }
 
+  String _claveMes(DateTime fecha) =>
+      '${fecha.year}-${fecha.month.toString().padLeft(2, '0')}';
+
+  String _nombreMes(String clave) {
+    final partes = clave.split('-');
+    final mes = int.parse(partes[1]);
+    return '${_nombresMeses[mes - 1]} ${partes[0]}';
+  }
+
+  Widget _buildEstadisticasTab(List<MapEntry<int, int>> stats) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Dígitos más repetidos del Cupón Diario',
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 8),
+          Center(
+            child: SegmentedButton<int>(
+              segments: const [
+                ButtonSegment(value: 7, label: Text('7 días')),
+                ButtonSegment(value: 30, label: Text('1 mes')),
+                ButtonSegment(value: 90, label: Text('3 meses')),
+              ],
+              selected: {diasFiltro},
+              onSelectionChanged: (seleccion) =>
+                  setState(() => diasFiltro = seleccion.first),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Expanded(
+            child: cargando
+                ? const Center(child: CircularProgressIndicator())
+                : ListView.builder(
+                    itemCount: stats.length,
+                    itemBuilder: (context, index) {
+                      final stat = stats[index];
+                      return ListTile(
+                        leading: CircleAvatar(
+                          backgroundColor: const Color(0xFF1B5E20),
+                          foregroundColor: Colors.white,
+                          child: Text('${stat.key}'),
+                        ),
+                        title: Text('Dígito ${stat.key}'),
+                        trailing: Text(
+                          '${stat.value} veces',
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 15,
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildHistorialTab(List<Sorteo> historialOrdenado) {
+    final meses = historialOrdenado
+        .map((sorteo) => _claveMes(sorteo.fecha))
+        .toSet()
+        .toList()
+      ..sort((a, b) => b.compareTo(a));
+    final mesSeleccionado =
+        meses.contains(_mesFiltroHistorial) ? _mesFiltroHistorial : 'todos';
+    final sorteosFiltrados = historialOrdenado.where((sorteo) {
+      final coincideTipo = _tipoFiltroHistorial == 'Todos' ||
+          sorteo.tipo == _tipoFiltroHistorial;
+      final coincideMes = mesSeleccionado == 'todos' ||
+          _claveMes(sorteo.fecha) == mesSeleccionado;
+      return coincideTipo && coincideMes;
+    }).toList();
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: DropdownButtonFormField<String>(
+                  initialValue: _tipoFiltroHistorial,
+                  isExpanded: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Sorteo',
+                    border: OutlineInputBorder(),
+                    contentPadding: EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                  ),
+                  items: _tiposSorteo
+                      .map(
+                        (tipo) =>
+                            DropdownMenuItem(value: tipo, child: Text(tipo)),
+                      )
+                      .toList(),
+                  onChanged: (tipo) {
+                    if (tipo != null) {
+                      setState(() => _tipoFiltroHistorial = tipo);
+                    }
+                  },
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: DropdownButtonFormField<String>(
+                  initialValue: mesSeleccionado,
+                  isExpanded: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Mes',
+                    border: OutlineInputBorder(),
+                    contentPadding: EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                  ),
+                  items: [
+                    const DropdownMenuItem(
+                      value: 'todos',
+                      child: Text('Todos'),
+                    ),
+                    ...meses.map(
+                      (mes) => DropdownMenuItem(
+                        value: mes,
+                        child: Text(_nombreMes(mes)),
+                      ),
+                    ),
+                  ],
+                  onChanged: (mes) {
+                    if (mes != null) {
+                      setState(() => _mesFiltroHistorial = mes);
+                    }
+                  },
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Expanded(
+            child: cargando
+                ? const Center(child: CircularProgressIndicator())
+                : sorteosFiltrados.isEmpty
+                    ? const Center(
+                        child: Text('No hay sorteos para estos filtros.'),
+                      )
+                    : ListView.builder(
+                        itemCount: sorteosFiltrados.length,
+                        itemBuilder: (context, index) {
+                          final sorteo = sorteosFiltrados[index];
+                          return ListTile(
+                            leading: const Icon(Icons.confirmation_number),
+                            title: Text(sorteo.tipo),
+                            subtitle: Text(
+                              '${sorteo.fecha.day.toString().padLeft(2, '0')}/'
+                              '${sorteo.fecha.month.toString().padLeft(2, '0')}/'
+                              '${sorteo.fecha.year}',
+                            ),
+                            trailing: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: [
+                                Text(
+                                  sorteo.numero,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 16,
+                                  ),
+                                ),
+                                if (sorteo.serie.isNotEmpty)
+                                  Text('Serie ${sorteo.serie}'),
+                              ],
+                            ),
+                          );
+                        },
+                      ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_seguridadCargando) {
@@ -395,211 +602,170 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final historialOrdenado = List<Sorteo>.from(historial)
       ..sort((a, b) => b.fecha.compareTo(a.fecha));
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Cupón Diario ONCE'),
-        backgroundColor: const Color(0xFF1B5E20),
-        foregroundColor: Colors.white,
-        actions: [
-          IconButton(
-            tooltip:
-                'Combinaciones guardadas (${combinacionesGuardadas.length})',
-            icon: const Icon(Icons.bookmarks_outlined),
-            onPressed: _abrirCombinacionesGuardadas,
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            child: Chip(
-              label: Text(
-                enLinea ? 'Online' : 'Local',
-                style: const TextStyle(fontSize: 12, color: Colors.white),
+    return DefaultTabController(
+      length: 2,
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('Cupón Diario ONCE'),
+          backgroundColor: const Color(0xFF1B5E20),
+          foregroundColor: Colors.white,
+          actions: [
+            IconButton(
+              tooltip:
+                  'Combinaciones guardadas (${combinacionesGuardadas.length})',
+              icon: const Icon(Icons.bookmarks_outlined),
+              onPressed: _abrirCombinacionesGuardadas,
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Chip(
+                label: Text(
+                  enLinea ? 'Online' : 'Local',
+                  style: const TextStyle(fontSize: 12, color: Colors.white),
+                ),
+                backgroundColor:
+                    enLinea ? Colors.green[700] : Colors.orange[800],
               ),
-              backgroundColor: enLinea ? Colors.green[700] : Colors.orange[800],
             ),
+            IconButton(icon: const Icon(Icons.refresh), onPressed: cargarDatos),
+          ],
+          bottom: const TabBar(
+            tabs: [
+              Tab(text: 'Estadísticas'),
+              Tab(text: 'Historial'),
+            ],
           ),
-          IconButton(icon: const Icon(Icons.refresh), onPressed: cargarDatos),
-        ],
-      ),
-      body: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
+        ),
+        body: Column(
           children: [
-            const Text(
-              'Fija hasta 3 números con el candado y genera el resto:',
-              style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 16),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-              children: List.generate(5, (index) {
-                return Column(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10),
-                      decoration: BoxDecoration(
-                        border: Border.all(
-                          color: bloqueados[index] ? Colors.red : Colors.green,
-                          width: 2,
-                        ),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: DropdownButton<int>(
-                        value: digitos[index],
-                        underline: const SizedBox(),
-                        items: List.generate(10, (n) {
-                          return DropdownMenuItem(
-                            value: n,
-                            child: Text(
-                              '$n',
-                              style: const TextStyle(
-                                fontSize: 26,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          );
-                        }),
-                        onChanged: (val) {
-                          if (val != null) {
-                            setState(() {
-                              digitos[index] = val;
-                              if (!bloqueados[index] &&
-                                  bloqueados.where((b) => b).length < 3) {
-                                bloqueados[index] = true;
-                              }
-                            });
-                          }
-                        },
-                      ),
-                    ),
-                    IconButton(
-                      icon: Icon(
-                        bloqueados[index] ? Icons.lock : Icons.lock_open,
-                        color: bloqueados[index] ? Colors.red : Colors.grey,
-                      ),
-                      onPressed: () => toggleBloqueo(index),
-                    ),
-                  ],
-                );
-              }),
-            ),
-            const SizedBox(height: 12),
-            Wrap(
-              alignment: WrapAlignment.center,
-              spacing: 12,
-              runSpacing: 8,
-              children: [
-                ElevatedButton.icon(
-                  onPressed: generarNumero,
-                  icon: const Icon(Icons.casino),
-                  label: const Text('GENERAR'),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF1B5E20),
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 24,
-                      vertical: 12,
-                    ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+              child: Column(
+                children: [
+                  const Text(
+                    'Fija hasta 3 números con el candado y genera el resto:',
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
                   ),
-                ),
-                OutlinedButton.icon(
-                  onPressed: () {
-                    Clipboard.setData(ClipboardData(text: numeroActual));
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text('Copiado: $numeroActual')),
-                    );
-                  },
-                  icon: const Icon(Icons.copy),
-                  label: const Text('COPIAR'),
-                ),
-                OutlinedButton.icon(
-                  onPressed: () => _guardarCombinacion(numeroActual),
-                  icon: const Icon(Icons.bookmark_add_outlined),
-                  label: const Text('GUARDAR'),
-                ),
-              ],
-            ),
-            const Divider(height: 32),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Text(
-                  'Más repetidos (Cupón Diario):',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                ),
-                SegmentedButton<int>(
-                  segments: const [
-                    ButtonSegment(value: 7, label: Text('7d')),
-                    ButtonSegment(value: 30, label: Text('1m')),
-                    ButtonSegment(value: 90, label: Text('3m')),
-                  ],
-                  selected: {diasFiltro},
-                  onSelectionChanged: (s) =>
-                      setState(() => diasFiltro = s.first),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Expanded(
-              child: cargando
-                  ? const Center(child: CircularProgressIndicator())
-                  : ListView(
-                      children: [
-                        ...stats.map(
-                          (stat) => ListTile(
-                            leading: CircleAvatar(
-                              backgroundColor: const Color(0xFF1B5E20),
-                              foregroundColor: Colors.white,
-                              child: Text('${stat.key}'),
-                            ),
-                            title: Text('Dígito ${stat.key}'),
-                            trailing: Text(
-                              '${stat.value} veces',
-                              style: const TextStyle(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 15,
+                  const SizedBox(height: 12),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                    children: List.generate(5, (index) {
+                      return Column(
+                        children: [
+                          SizedBox(
+                            width: 48,
+                            child: Container(
+                              decoration: BoxDecoration(
+                                border: Border.all(
+                                  color: bloqueados[index]
+                                      ? Colors.red
+                                      : Colors.green,
+                                  width: 2,
+                                ),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: DropdownButton<int>(
+                                value: digitos[index],
+                                isExpanded: true,
+                                iconSize: 14,
+                                alignment: Alignment.center,
+                                underline: const SizedBox(),
+                                items: List.generate(10, (n) {
+                                  return DropdownMenuItem(
+                                    value: n,
+                                    child: Center(
+                                      child: Text(
+                                        '$n',
+                                        style: const TextStyle(
+                                          fontSize: 26,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                    ),
+                                  );
+                                }),
+                                onChanged: (val) {
+                                  if (val != null) {
+                                    setState(() {
+                                      digitos[index] = val;
+                                      if (!bloqueados[index] &&
+                                          bloqueados.where((b) => b).length <
+                                              3) {
+                                        bloqueados[index] = true;
+                                      }
+                                    });
+                                  }
+                                },
                               ),
                             ),
                           ),
-                        ),
-                        const Divider(),
-                        const ListTile(
-                          title: Text(
-                            'Historial de sorteos',
-                            style: TextStyle(fontWeight: FontWeight.bold),
-                          ),
-                        ),
-                        if (historialOrdenado.isEmpty)
-                          const ListTile(
-                            title: Text('No hay sorteos disponibles.'),
-                          ),
-                        ...historialOrdenado.map(
-                          (sorteo) => ListTile(
-                            leading: const Icon(Icons.confirmation_number),
-                            title: Text(sorteo.tipo),
-                            subtitle: Text(
-                              '${sorteo.fecha.day.toString().padLeft(2, '0')}/'
-                              '${sorteo.fecha.month.toString().padLeft(2, '0')}/'
-                              '${sorteo.fecha.year}',
-                            ),
-                            trailing: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              crossAxisAlignment: CrossAxisAlignment.end,
-                              children: [
-                                Text(
-                                  sorteo.numero,
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 16,
-                                  ),
-                                ),
-                                if (sorteo.serie.isNotEmpty)
-                                  Text('Serie ${sorteo.serie}'),
-                              ],
+                          SizedBox(
+                            width: 48,
+                            height: 40,
+                            child: IconButton(
+                              padding: EdgeInsets.zero,
+                              iconSize: 20,
+                              icon: Icon(
+                                bloqueados[index]
+                                    ? Icons.lock
+                                    : Icons.lock_open,
+                                color: bloqueados[index]
+                                    ? Colors.red
+                                    : Colors.grey,
+                              ),
+                              onPressed: () => toggleBloqueo(index),
                             ),
                           ),
+                        ],
+                      );
+                    }),
+                  ),
+                  const SizedBox(height: 4),
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    spacing: 12,
+                    runSpacing: 8,
+                    children: [
+                      ElevatedButton.icon(
+                        onPressed: generarNumero,
+                        icon: const Icon(Icons.casino),
+                        label: const Text('GENERAR'),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF1B5E20),
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 24,
+                            vertical: 12,
+                          ),
                         ),
-                      ],
-                    ),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: () {
+                          Clipboard.setData(ClipboardData(text: numeroActual));
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text('Copiado: $numeroActual')),
+                          );
+                        },
+                        icon: const Icon(Icons.copy),
+                        label: const Text('COPIAR'),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: () => _guardarCombinacion(numeroActual),
+                        icon: const Icon(Icons.bookmark_add_outlined),
+                        label: const Text('GUARDAR'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: TabBarView(
+                children: [
+                  _buildEstadisticasTab(stats),
+                  _buildHistorialTab(historialOrdenado),
+                ],
+              ),
             ),
           ],
         ),

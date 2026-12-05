@@ -22,6 +22,7 @@ jobs:
           unzip -o once_simple_azar_listo.zip
           flutter create . --project-name once_simple_azar --platforms=android
           flutter pub get
+          flutter test
           dart run flutter_launcher_icons
           dart run flutter_native_splash:create
           flutter build apk --release
