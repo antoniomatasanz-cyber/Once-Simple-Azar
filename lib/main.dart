@@ -134,8 +134,11 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
-  static const String urlDatosNube =
-      'https://raw.githubusercontent.com/antoniomatasanz-cyber/Once-Simple-Azar/main/historial_once.json';
+  static const List<String> _urlsDatosNube = [
+    'https://raw.githubusercontent.com/antoniomatasanz-cyber/Once-Simple-Azar/main/historial_once.json',
+    'https://cdn.jsdelivr.net/gh/antoniomatasanz-cyber/Once-Simple-Azar@main/historial_once.json',
+    'https://raw.githack.com/antoniomatasanz-cyber/Once-Simple-Azar/main/historial_once.json',
+  ];
   static const String _pinCredentialKey = 'once_pin_credential';
   static const String _combinacionesKey = 'once_combinaciones_guardadas';
   static const int _maxCombinacionesGuardadas = 100;
@@ -401,43 +404,52 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   Future<void> cargarDatos() async {
     setState(() => cargando = true);
-    try {
-      final response = await http
-          .get(Uri.parse(urlDatosNube))
-          .timeout(const Duration(seconds: 8));
-      if (response.statusCode != 200) {
-        throw StateError('El servidor respondió ${response.statusCode}.');
+    List<Sorteo>? sorteos;
+
+    for (final url in _urlsDatosNube) {
+      try {
+        final response = await http
+            .get(Uri.parse(url))
+            .timeout(const Duration(seconds: 8));
+        if (response.statusCode == 200) {
+          sorteos = _decodificarHistorial(response.body);
+          break;
+        }
+      } catch (_) {
+        continue;
       }
-      final sorteos = _decodificarHistorial(response.body);
+    }
+
+    if (sorteos != null) {
       if (!mounted) return;
       setState(() {
-        historial = sorteos;
+        historial = sorteos!;
         enLinea = true;
         cargando = false;
       });
       return;
-    } catch (_) {
-      try {
-        final contenido = await rootBundle.loadString('historial_once.json');
-        final sorteos = _decodificarHistorial(contenido);
-        if (!mounted) return;
-        setState(() {
-          historial = sorteos;
-          enLinea = false;
-          cargando = false;
-        });
-      } catch (errorLocal) {
-        if (!mounted) return;
-        setState(() {
-          enLinea = false;
-          cargando = false;
-        });
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('No se pudieron cargar los resultados: $errorLocal'),
-          ),
-        );
-      }
+    }
+
+    try {
+      final contenido = await rootBundle.loadString('historial_once.json');
+      sorteos = _decodificarHistorial(contenido);
+      if (!mounted) return;
+      setState(() {
+        historial = sorteos!;
+        enLinea = false;
+        cargando = false;
+      });
+    } catch (errorLocal) {
+      if (!mounted) return;
+      setState(() {
+        enLinea = false;
+        cargando = false;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('No se pudieron cargar los resultados: $errorLocal'),
+        ),
+      );
     }
   }
 
@@ -587,6 +599,49 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
       child: Column(
         children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            margin: const EdgeInsets.only(bottom: 8),
+            decoration: BoxDecoration(
+              color: enLinea ? Colors.green.withOpacity(0.1) : Colors.orange.withOpacity(0.1),
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(
+                color: enLinea ? Colors.green.shade300 : Colors.orange.shade300,
+              ),
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  enLinea ? Icons.cloud_done : Icons.sd_storage,
+                  size: 18,
+                  color: enLinea ? Colors.green[800] : Colors.orange[800],
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    enLinea
+                        ? 'Fuente: Actualizado desde la nube (GitHub / CDN)'
+                        : 'Fuente: Modo offline (Respaldo local)',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                      color: enLinea ? Colors.green[900] : Colors.orange[900],
+                    ),
+                  ),
+                ),
+                TextButton.icon(
+                  onPressed: cargarDatos,
+                  icon: const Icon(Icons.refresh, size: 14),
+                  label: const Text('Actualizar', style: TextStyle(fontSize: 11)),
+                  style: TextButton.styleFrom(
+                    padding: EdgeInsets.zero,
+                    minimumSize: const Size(50, 24),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                ),
+              ],
+            ),
+          ),
           Row(
             children: [
               Expanded(

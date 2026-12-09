@@ -9,6 +9,7 @@ from bs4 import BeautifulSoup
 
 ARCHIVO_JSON = "historial_once.json"
 URL_RESULTADOS = "https://www.juegosonce.es/resultados-ultimos-sorteos-once"
+URL_RESULTADOS_BACKUP = "https://www.resultados-loterias.com/once/"
 URL_HISTORICO = "https://www.juegosonce.es/historico-resultados-cupones-once"
 PRODUCTOS = {
     "ORD": "Cupón Diario",
@@ -80,13 +81,21 @@ def parsear_resultados(html):
 
 
 def obtener_ultimos_sorteos():
-    solicitud = urllib.request.Request(
-        URL_RESULTADOS,
-        headers={"User-Agent": "Mozilla/5.0"},
-    )
-    with urllib.request.urlopen(solicitud, timeout=15) as respuesta:
-        html = respuesta.read().decode("utf-8")
-    return parsear_resultados(html)
+    urls = [URL_RESULTADOS, URL_RESULTADOS_BACKUP]
+    ultimo_error = None
+    for url in urls:
+        try:
+            solicitud = urllib.request.Request(
+                url,
+                headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"},
+            )
+            with urllib.request.urlopen(solicitud, timeout=15) as respuesta:
+                html = respuesta.read().decode("utf-8")
+            return parsear_resultados(html)
+        except Exception as e:
+            ultimo_error = e
+            continue
+    raise ValueError(f"No se pudieron obtener los últimos sorteos de ninguna fuente: {ultimo_error}")
 
 
 def parsear_resultados_mes(html, anio, mes):
