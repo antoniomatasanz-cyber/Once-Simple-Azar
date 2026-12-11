@@ -1,5 +1,11 @@
 [
   {
+    "fecha": "2026-12-11",
+    "tipo": "Cuponazo",
+    "numero": "25496",
+    "serie": "116"
+  },
+  {
     "fecha": "2026-12-10",
     "tipo": "Cupón Diario",
     "numero": "87407",
@@ -568,11 +574,5 @@
     "tipo": "Cupón Diario",
     "numero": "65614",
     "serie": "033"
-  },
-  {
-    "fecha": "2026-09-06",
-    "tipo": "Sueldazo Fin de Semana",
-    "numero": "79998",
-    "serie": "005"
   }
 ]
