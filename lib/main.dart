@@ -213,6 +213,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && !cargando) {
+      cargarDatos();
+    }
     if (state == AppLifecycleState.paused &&
         (_desbloqueado || _pinController.text.isNotEmpty || _confirmandoPin)) {
       Navigator.of(context).popUntil((route) => route.isFirst);
