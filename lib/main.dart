@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 void main() => runApp(const CuponOnceApp());
 
@@ -355,12 +356,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     }
   }
 
-  Future<void> _guardarCombinacion(String numero) async {
+  // Devuelve true si se guardó, false si ya estaba guardada y null si falló.
+  Future<bool?> _persistirCombinacion(String numero) async {
     if (combinacionesGuardadas.contains(numero)) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Esa combinación ya está guardada.')),
-      );
-      return;
+      return false;
     }
     final actualizadas = [
       numero,
@@ -371,17 +370,45 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       if (!await preferencias.setStringList(_combinacionesKey, actualizadas)) {
         throw StateError('No se pudo guardar en este dispositivo.');
       }
-      if (!mounted) return;
+      if (!mounted) return null;
       setState(() => combinacionesGuardadas = actualizadas);
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Combinación $numero guardada.')));
+      return true;
     } catch (error) {
-      if (!mounted) return;
+      if (!mounted) return null;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('No se pudo guardar la combinación: $error')),
       );
+      return null;
     }
+  }
+
+  Future<void> _guardarCombinacion(String numero) async {
+    final resultado = await _persistirCombinacion(numero);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          resultado == true
+              ? 'Combinación $numero guardada.'
+              : 'Esa combinación ya está guardada.',
+        ),
+      ),
+    );
+  }
+
+  Future<void> _copiarCombinacion(String numero) async {
+    await Clipboard.setData(ClipboardData(text: numero));
+    if (!mounted) return;
+    final resultado = await _persistirCombinacion(numero);
+    if (!mounted) return;
+    final mensaje = switch (resultado) {
+      true => 'Copiada y guardada: $numero',
+      false => 'Copiada: $numero',
+      null => 'Copiada: $numero (no se pudo guardar)',
+    };
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(mensaje)));
   }
 
   Future<void> _eliminarCombinacion(String numero) async {
@@ -545,6 +572,17 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               selected: {diasFiltro},
               onSelectionChanged: (seleccion) =>
                   setState(() => diasFiltro = seleccion.first),
+            ),
+          ),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: () => launchUrl(
+                Uri.parse('https://www.juegosonce.es/resultados-ultimos-sorteos-once'),
+                mode: LaunchMode.externalApplication,
+              ),
+              icon: const Icon(Icons.open_in_new, size: 18),
+              label: const Text('Ver resultados oficiales de la ONCE'),
             ),
           ),
           const SizedBox(height: 8),
@@ -736,6 +774,17 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               ),
             ),
           ),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: () => launchUrl(
+                Uri.parse('https://www.juegosonce.es/resultados-ultimos-sorteos-once'),
+                mode: LaunchMode.externalApplication,
+              ),
+              icon: const Icon(Icons.open_in_new, size: 18),
+              label: const Text('Ver resultados oficiales de la ONCE'),
+            ),
+          ),
           const SizedBox(height: 8),
           Expanded(
             child: cargando
@@ -876,12 +925,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 ),
               ),
               OutlinedButton.icon(
-                onPressed: () {
-                  Clipboard.setData(ClipboardData(text: numeroActual));
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('Copiado: $numeroActual')),
-                  );
-                },
+                onPressed: () => _copiarCombinacion(numeroActual),
                 icon: const Icon(Icons.copy),
                 label: const Text('COPIAR'),
               ),
