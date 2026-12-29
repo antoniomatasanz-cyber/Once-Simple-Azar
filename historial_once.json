@@ -1,5 +1,11 @@
 [
   {
+    "fecha": "2026-12-29",
+    "tipo": "Cupón Diario",
+    "numero": "22455",
+    "serie": "020"
+  },
+  {
     "fecha": "2026-12-28",
     "tipo": "Cupón Diario",
     "numero": "00087",
@@ -568,11 +574,5 @@
     "tipo": "Cuponazo",
     "numero": "12061",
     "serie": "093"
-  },
-  {
-    "fecha": "2026-09-24",
-    "tipo": "Cupón Diario",
-    "numero": "35972",
-    "serie": "044"
   }
 ]
