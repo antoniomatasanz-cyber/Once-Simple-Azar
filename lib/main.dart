@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:math';
 
 import 'package:crypto/crypto.dart';
@@ -9,6 +11,50 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 void main() => runApp(const CuponOnceApp());
+
+class _KeystoreCredential {
+  final String ciphertext;
+  final String iv;
+  final String hash;
+
+  const _KeystoreCredential({
+    required this.ciphertext,
+    required this.iv,
+    required this.hash,
+  });
+
+  factory _KeystoreCredential.fromStorage(String value) {
+    try {
+      final decoded = jsonDecode(value);
+      if (decoded is! Map) {
+        throw const FormatException();
+      }
+      final ciphertext = decoded['ciphertext'];
+      final iv = decoded['iv'];
+      final hash = decoded['hash'];
+      if (ciphertext is! String || iv is! String || hash is! String) {
+        throw const FormatException();
+      }
+      if (ciphertext.isEmpty ||
+          base64Decode(iv).length != 12 ||
+          base64Decode(hash).length != 32 ||
+          base64Decode(ciphertext).isEmpty) {
+        throw const FormatException();
+      }
+      return _KeystoreCredential(ciphertext: ciphertext, iv: iv, hash: hash);
+    } on FormatException {
+      throw const FormatException('Credencial de Keystore no válida.');
+    }
+  }
+
+  Map<String, dynamic> toMap() => {
+    'ciphertext': ciphertext,
+    'iv': iv,
+    'hash': hash,
+  };
+
+  String toStorage() => jsonEncode(toMap());
+}
 
 class CuponOnceApp extends StatelessWidget {
   const CuponOnceApp({super.key});
@@ -141,7 +187,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     'https://raw.githack.com/antoniomatasanz-cyber/Once-Simple-Azar/main/historial_once.json',
   ];
   static const String _pinCredentialKey = 'once_pin_credential';
+  static const String _keystoreCredentialKey = 'once_keystore_credential';
   static const String _combinacionesKey = 'once_combinaciones_guardadas';
+  static const MethodChannel _keystoreChannel = MethodChannel(
+    'com.example.once_simple_azar/keystore',
+  );
   static const int _maxCombinacionesGuardadas = 100;
   static const List<String> _nombresMeses = [
     'enero',
@@ -183,6 +233,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   String? _errorPin;
   String? _errorSeguridad;
   final TextEditingController _pinController = TextEditingController();
+  _KeystoreCredential? _keystoreCredential;
+  bool _biometriaDisponible = false;
+  bool _autenticandoBiometria = false;
+  bool _aplicacionEnSegundoPlano = false;
   List<String> combinacionesGuardadas = [];
 
   List<Sorteo> historial = [
@@ -214,6 +268,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    _aplicacionEnSegundoPlano = state == AppLifecycleState.paused;
     if (state == AppLifecycleState.resumed && !cargando) {
       cargarDatos();
     }
@@ -256,16 +311,45 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           'Hay una combinación guardada con un formato no válido.',
         );
       }
+
+      _KeystoreCredential? keystoreCredential;
+      try {
+        final almacenada = preferencias.getString(_keystoreCredentialKey);
+        if (almacenada != null) {
+          keystoreCredential = _KeystoreCredential.fromStorage(almacenada);
+        }
+      } catch (_) {
+        // Una credencial biométrica inválida no impide usar el PIN.
+      }
+
+      var biometriaDisponible = false;
+      if (Platform.isAndroid) {
+        try {
+          biometriaDisponible =
+              await _keystoreChannel.invokeMethod<bool>('isAvailable') == true;
+        } catch (_) {
+          biometriaDisponible = false;
+        }
+      }
+
       if (!mounted) return;
       setState(() {
         _pinSalt = sal;
         _pinHash = hash;
         _necesitaCrearPin = sal == null;
+        _keystoreCredential = keystoreCredential;
+        _biometriaDisponible = biometriaDisponible;
         combinacionesGuardadas = guardadas
             .take(_maxCombinacionesGuardadas)
             .toList();
         _seguridadCargando = false;
       });
+      if (sal != null &&
+          biometriaDisponible &&
+          keystoreCredential != null &&
+          !_aplicacionEnSegundoPlano) {
+        await _autenticarConHuella();
+      }
     } catch (error) {
       if (!mounted) return;
       setState(() {
@@ -284,6 +368,145 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     return base64UrlEncode(
       List<int>.generate(16, (_) => aleatorio.nextInt(256)),
     );
+  }
+
+  Future<void> _autenticarConHuella({bool soloConfigurar = false}) async {
+    if (_autenticandoBiometria ||
+        _necesitaCrearPin ||
+        !_biometriaDisponible ||
+        _aplicacionEnSegundoPlano ||
+        !Platform.isAndroid ||
+        (soloConfigurar && _keystoreCredential != null) ||
+        (!soloConfigurar && (_desbloqueado || _keystoreCredential == null))) {
+      return;
+    }
+
+    setState(() {
+      _autenticandoBiometria = true;
+      _errorPin = null;
+    });
+
+    try {
+      final credencial = _keystoreCredential;
+      final autenticado = credencial == null
+          ? await _configurarKeystore()
+          : await _desbloquearKeystore(credencial);
+      if (!mounted || _aplicacionEnSegundoPlano) return;
+      if (!autenticado) {
+        if (credencial != null) {
+          await _borrarCredencialKeystore();
+          setState(() {
+            _errorPin =
+                'La credencial de huella no es válida. Configúrala de nuevo o introduce tu PIN.';
+          });
+        }
+        return;
+      }
+      if (!soloConfigurar) {
+        setState(() {
+          _desbloqueado = true;
+          _pinController.clear();
+          _errorPin = null;
+        });
+      }
+    } on PlatformException catch (error) {
+      if (!mounted || _aplicacionEnSegundoPlano) return;
+      if (soloConfigurar && _desbloqueado) {
+        if (error.code == 'KEY_INVALIDATED' ||
+            error.code == 'KEY_NOT_FOUND' ||
+            error.code == 'CRYPTO_ERROR') {
+          await _borrarCredencialKeystore();
+        }
+        return;
+      }
+      if (error.code == 'KEY_INVALIDATED' ||
+          error.code == 'KEY_NOT_FOUND' ||
+          error.code == 'CRYPTO_ERROR') {
+        await _borrarCredencialKeystore();
+        setState(() {
+          _errorPin = 'Configura la huella de nuevo o introduce tu PIN.';
+        });
+      } else if (error.code == 'BIOMETRIC_LOCKOUT') {
+        setState(() {
+          _errorPin = 'Demasiados intentos. Espera o introduce tu PIN.';
+        });
+      } else if (error.code == 'BIOMETRIC_UNAVAILABLE') {
+        setState(() {
+          _biometriaDisponible = false;
+          _errorPin = 'La huella no está disponible. Introduce tu PIN.';
+        });
+      } else if (error.code != 'AUTH_CANCELED') {
+        setState(() {
+          _errorPin = 'No se pudo verificar la huella. Introduce tu PIN.';
+        });
+      }
+    } catch (_) {
+      if (!mounted || _aplicacionEnSegundoPlano) return;
+      if (!(soloConfigurar && _desbloqueado)) {
+        setState(() {
+          _errorPin = 'No se pudo verificar la huella. Introduce tu PIN.';
+        });
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _autenticandoBiometria = false);
+      }
+    }
+  }
+
+  Future<bool> _configurarKeystore() async {
+    final random = Random.secure();
+    final token = List<int>.generate(32, (_) => random.nextInt(256));
+    try {
+      final hash = base64Encode(sha256.convert(token).bytes);
+      final resultado = await _keystoreChannel.invokeMethod<Map<dynamic, dynamic>>(
+        'setup',
+        {'plainText': base64Encode(token), 'expectedHash': hash},
+      );
+      final ciphertext = resultado?['ciphertext'];
+      final iv = resultado?['iv'];
+      if (ciphertext is! String || iv is! String) {
+        throw StateError('Respuesta de Keystore no válida.');
+      }
+      final credencial = _KeystoreCredential(
+        ciphertext: ciphertext,
+        iv: iv,
+        hash: hash,
+      );
+      final preferencias = await SharedPreferences.getInstance();
+      if (!await preferencias.setString(
+        _keystoreCredentialKey,
+        credencial.toStorage(),
+      )) {
+        throw StateError('No se pudo guardar la configuración de huella.');
+      }
+      if (mounted) {
+        setState(() => _keystoreCredential = credencial);
+      }
+      return true;
+    } finally {
+      token.fillRange(0, token.length, 0);
+    }
+  }
+
+  Future<bool> _desbloquearKeystore(_KeystoreCredential credencial) async {
+    final resultado = await _keystoreChannel.invokeMethod<bool>(
+      'unlock',
+      credencial.toMap(),
+    );
+    return resultado == true;
+  }
+
+  Future<void> _borrarCredencialKeystore() async {
+    try {
+      final preferencias = await SharedPreferences.getInstance();
+      await preferencias.remove(_keystoreCredentialKey);
+    } catch (_) {
+      // El PIN sigue disponible aunque no se pueda borrar la credencial.
+    }
+    if (mounted) {
+      setState(() => _keystoreCredential = null);
+    }
   }
 
   Future<void> _procesarPin() async {
@@ -320,12 +543,18 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         }
 
         final preferencias = await SharedPreferences.getInstance();
+        if (!mounted ||
+            _aplicacionEnSegundoPlano ||
+            !_confirmandoPin ||
+            _pinPendiente == null) {
+          return;
+        }
         final sal = _crearSal();
         final hash = _hashPin(pin, sal);
         if (!await preferencias.setString(_pinCredentialKey, '$sal:$hash')) {
           throw StateError('No se pudo guardar el PIN en este dispositivo.');
         }
-        if (!mounted) return;
+        if (!mounted || _aplicacionEnSegundoPlano || !_confirmandoPin) return;
         setState(() {
           _pinSalt = sal;
           _pinHash = hash;
@@ -335,6 +564,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           _desbloqueado = true;
           _pinController.clear();
         });
+        if (_biometriaDisponible && Platform.isAndroid) {
+          unawaited(_autenticarConHuella(soloConfigurar: true));
+        }
       } else if (_pinSalt != null &&
           _pinHash != null &&
           _hashPin(pin, _pinSalt!) == _pinHash) {
@@ -342,6 +574,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           _desbloqueado = true;
           _pinController.clear();
         });
+        if (_biometriaDisponible &&
+            Platform.isAndroid &&
+            _keystoreCredential == null) {
+          unawaited(_autenticarConHuella(soloConfigurar: true));
+        }
       } else {
         setState(() {
           _pinController.clear();
@@ -349,7 +586,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         });
       }
     } catch (error) {
-      if (!mounted) return;
+      if (!mounted || _aplicacionEnSegundoPlano) return;
       setState(() => _errorPin = 'No se pudo guardar el PIN: $error');
     } finally {
       if (mounted) setState(() => _procesandoPin = false);
@@ -445,6 +682,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           sorteos = _decodificarHistorial(response.body);
           break;
         }
+      } on SocketException catch (_) {
+        // Dispositivo sin conexión a internet; no probar más URLs
+        break;
+      } on http.ClientException catch (_) {
+        // Error de cliente HTTP / sin conexión en pruebas o de red; no probar más URLs
+        break;
       } catch (_) {
         continue;
       }
@@ -1026,12 +1269,22 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   Widget _buildPantallaPin() {
+    final usarHuella = !_necesitaCrearPin &&
+        _biometriaDisponible &&
+        _keystoreCredential != null;
+    final activarHuella = !_necesitaCrearPin &&
+        _biometriaDisponible &&
+        _keystoreCredential == null;
     final titulo = _necesitaCrearPin
         ? (_confirmandoPin ? 'Confirma tu PIN' : 'Crea tu PIN')
-        : 'Introduce tu PIN';
+        : (usarHuella ? 'Desbloquea con tu huella' : 'Introduce tu PIN');
     final mensaje = _necesitaCrearPin
         ? 'Elige un PIN de 4 cifras. Se guardará solo en este móvil.'
-        : 'Introduce tu PIN para continuar.';
+        : (usarHuella
+            ? 'Apoya el dedo en el sensor o introduce tu PIN.'
+            : (activarHuella
+                  ? 'Introduce tu PIN para activar la huella.'
+                  : 'Introduce tu PIN para continuar.'));
 
     return Scaffold(
       appBar: AppBar(
@@ -1047,10 +1300,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(
-                  Icons.lock_outline,
+                Icon(
+                  usarHuella ? Icons.fingerprint : Icons.lock_outline,
                   size: 56,
-                  color: Color(0xFF1B5E20),
+                  color: const Color(0xFF1B5E20),
                 ),
                 const SizedBox(height: 16),
                 Text(
@@ -1112,6 +1365,28 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                         : const Text('CONTINUAR'),
                   ),
                 ),
+                if (usarHuella) ...[
+                  const SizedBox(height: 16),
+                  SizedBox(
+                    width: double.infinity,
+                    child: TextButton.icon(
+                      onPressed:
+                          _autenticandoBiometria ? null : _autenticarConHuella,
+                      icon: _autenticandoBiometria
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.fingerprint),
+                      label: Text(
+                        _autenticandoBiometria
+                            ? 'VERIFICANDO HUELLA'
+                            : 'USAR HUELLA DACTILAR',
+                      ),
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
