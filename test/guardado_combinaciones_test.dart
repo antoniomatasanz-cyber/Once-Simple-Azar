@@ -65,6 +65,8 @@ void main() {
     tester,
   ) async {
     await desbloquear(tester);
+    await tester.tap(find.text('GENERAR'));
+    await tester.pump();
 
     final estado = tester.state(find.byType(HomeScreen));
     final numero = (estado as dynamic).digitos.join() as String;
@@ -81,7 +83,10 @@ void main() {
       'once_combinaciones_guardadas',
     );
     expect(guardadas, isNotNull);
-    expect(guardadas, contains(numero));
+    final guardada = guardadas!
+        .map((valor) => jsonDecode(valor) as Map<String, dynamic>)
+        .firstWhere((valor) => valor['numero'] == numero);
+    expect(guardada['fechaGuardado'], isNotNull);
 
     await tester.pump(const Duration(seconds: 5));
   });
@@ -90,6 +95,8 @@ void main() {
     tester,
   ) async {
     await desbloquear(tester);
+    await tester.tap(find.text('GENERAR'));
+    await tester.pump();
 
     final estado = tester.state(find.byType(HomeScreen));
     final numero = (estado as dynamic).digitos.join() as String;
@@ -107,5 +114,48 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
 
     expect(find.text(numero), findsOneWidget);
+  });
+
+  testWidgets('no genera un número hasta pulsar GENERAR', (tester) async {
+    await desbloquear(tester);
+
+    expect(
+      find.text('Pulsa GENERAR para crear tu combinación.'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('GENERAR'));
+    await tester.pump();
+    expect(
+      find.text('Pulsa GENERAR para crear tu combinación.'),
+      findsNothing,
+    );
+  });
+
+  testWidgets('muestra coincidencias desde la fecha de guardado', (
+    tester,
+  ) async {
+    final guardada = CombinacionGuardada(
+      numero: '12345',
+      fechaGuardado: DateTime(2026, 1, 1),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: CombinacionesGuardadasScreen(
+          combinaciones: [guardada],
+          historial: [
+            Sorteo(DateTime(2025, 12, 31), '12345'),
+            Sorteo(DateTime(2026, 1, 2), '12345', tipo: 'Cuponazo'),
+            Sorteo(DateTime(2026, 1, 3), '99999'),
+          ],
+          onEliminar: (_) async {},
+        ),
+      ),
+    );
+
+    expect(find.text('12345'), findsOneWidget);
+    await tester.tap(find.text('12345'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('02/01/2026'), findsOneWidget);
+    expect(find.textContaining('31/12/2025'), findsNothing);
   });
 }

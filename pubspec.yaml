@@ -1,7 +1,7 @@
 name: once_simple_azar
 description: Generador y estadisticas del Cupon ONCE
 publish_to: 'none'
-version: 1.0.4+5
+version: 1.0.5+6
 
 environment:
   sdk: '>=3.0.0 <4.0.0'

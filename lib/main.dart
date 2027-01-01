@@ -173,6 +173,55 @@ class Sorteo {
   }
 }
 
+class CombinacionGuardada {
+  final String numero;
+  final DateTime? fechaGuardado;
+
+  const CombinacionGuardada({required this.numero, this.fechaGuardado});
+
+  factory CombinacionGuardada.fromStorage(String value) {
+    if (RegExp(r'^\d{5}$').hasMatch(value)) {
+      return CombinacionGuardada(numero: value);
+    }
+    try {
+      final decoded = jsonDecode(value);
+      if (decoded is! Map) {
+        throw const FormatException();
+      }
+      final numero = decoded['numero'];
+      final fecha = decoded['fechaGuardado'];
+      if (numero is! String || !RegExp(r'^\d{5}$').hasMatch(numero)) {
+        throw const FormatException();
+      }
+      DateTime? fechaGuardado;
+      if (fecha != null) {
+        if (fecha is! String) {
+          throw const FormatException();
+        }
+        fechaGuardado = DateTime.tryParse(fecha);
+        if (fechaGuardado == null) {
+          throw const FormatException();
+        }
+      }
+      return CombinacionGuardada(
+        numero: numero,
+        fechaGuardado: fechaGuardado,
+      );
+    } on FormatException {
+      throw const FormatException(
+        'Hay una combinación guardada con un formato no válido.',
+      );
+    }
+  }
+
+  Map<String, dynamic> toJson() => {
+    'numero': numero,
+    'fechaGuardado': fechaGuardado?.toIso8601String(),
+  };
+
+  String toStorage() => jsonEncode(toJson());
+}
+
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
@@ -216,6 +265,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   List<int> digitos = List.filled(5, 0);
   List<bool> bloqueados = List.filled(5, false);
+  bool _numeroGenerado = false;
   int diasFiltro = 7;
   int _paginaSeleccionada = 0;
   String _tipoFiltroHistorial = 'Todos';
@@ -237,7 +287,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   bool _biometriaDisponible = false;
   bool _autenticandoBiometria = false;
   bool _aplicacionEnSegundoPlano = false;
-  List<String> combinacionesGuardadas = [];
+  List<CombinacionGuardada> combinacionesGuardadas = [];
 
   List<Sorteo> historial = [
     Sorteo(DateTime(2026, 12, 4), '42289', tipo: 'Cuponazo', serie: '128'),
@@ -254,7 +304,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    generarNumero();
     cargarDatos();
     _cargarDatosLocales();
   }
@@ -277,6 +326,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       Navigator.of(context).popUntil((route) => route.isFirst);
       setState(() {
         _desbloqueado = false;
+        _numeroGenerado = false;
+        digitos = List.filled(5, 0);
+        bloqueados = List.filled(5, false);
         _pinController.clear();
         _errorPin = null;
         if (_necesitaCrearPin) {
@@ -304,13 +356,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           throw const FormatException('El PIN guardado no es válido.');
         }
       }
-      final guardadas =
+      final guardadasAlmacenadas =
           preferencias.getStringList(_combinacionesKey) ?? <String>[];
-      if (guardadas.any((numero) => !RegExp(r'^\d{5}$').hasMatch(numero))) {
-        throw const FormatException(
-          'Hay una combinación guardada con un formato no válido.',
-        );
-      }
+      final guardadas = guardadasAlmacenadas
+          .map(CombinacionGuardada.fromStorage)
+          .toList();
 
       _KeystoreCredential? keystoreCredential;
       try {
@@ -595,16 +645,17 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   // Devuelve true si se guardó, false si ya estaba guardada y null si falló.
   Future<bool?> _persistirCombinacion(String numero) async {
-    if (combinacionesGuardadas.contains(numero)) {
+    if (combinacionesGuardadas.any((guardada) => guardada.numero == numero)) {
       return false;
     }
     final actualizadas = [
-      numero,
+      CombinacionGuardada(numero: numero, fechaGuardado: DateTime.now()),
       ...combinacionesGuardadas,
     ].take(_maxCombinacionesGuardadas).toList();
     try {
       final preferencias = await SharedPreferences.getInstance();
-      if (!await preferencias.setStringList(_combinacionesKey, actualizadas)) {
+      final almacenadas = actualizadas.map((guardada) => guardada.toStorage()).toList();
+      if (!await preferencias.setStringList(_combinacionesKey, almacenadas)) {
         throw StateError('No se pudo guardar en este dispositivo.');
       }
       if (!mounted) return null;
@@ -649,10 +700,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _eliminarCombinacion(String numero) async {
-    final actualizadas = List<String>.from(combinacionesGuardadas)
-      ..remove(numero);
+    final actualizadas = List<CombinacionGuardada>.from(combinacionesGuardadas)
+      ..removeWhere((guardada) => guardada.numero == numero);
     final preferencias = await SharedPreferences.getInstance();
-    if (!await preferencias.setStringList(_combinacionesKey, actualizadas)) {
+    final almacenadas = actualizadas.map((guardada) => guardada.toStorage()).toList();
+    if (!await preferencias.setStringList(_combinacionesKey, almacenadas)) {
       throw StateError('No se pudo borrar la combinación del dispositivo.');
     }
     if (mounted) setState(() => combinacionesGuardadas = actualizadas);
@@ -662,7 +714,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     return Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => CombinacionesGuardadasScreen(
-          combinaciones: List<String>.from(combinacionesGuardadas),
+          combinaciones: List<CombinacionGuardada>.from(combinacionesGuardadas),
+          historial: List<Sorteo>.from(historial),
           onEliminar: _eliminarCombinacion,
         ),
       ),
@@ -746,6 +799,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   void generarNumero() {
     final random = Random();
     setState(() {
+      _numeroGenerado = true;
       for (int i = 0; i < 5; i++) {
         if (!bloqueados[i]) {
           digitos[i] = random.nextInt(10);
@@ -1072,13 +1126,15 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     );
   }
 
-  Widget _buildGenerador(String numeroActual) {
+  Widget _buildGenerador(String? numeroActual) {
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
       child: Column(
         children: [
-          const Text(
-            'Fija hasta 3 números con el candado y genera el resto:',
+          Text(
+            numeroActual == null
+                ? 'Pulsa GENERAR para crear tu combinación.'
+                : 'Fija hasta 3 números con el candado y genera el resto:',
             style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 12),
@@ -1097,37 +1153,45 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                         ),
                         borderRadius: BorderRadius.circular(10),
                       ),
-                      child: DropdownButton<int>(
-                        value: digitos[index],
+                      child: DropdownButton<int?>(
+                        value: _numeroGenerado ? digitos[index] : null,
                         isExpanded: true,
                         iconSize: 14,
                         alignment: Alignment.center,
                         underline: const SizedBox(),
-                        items: List.generate(10, (n) {
-                          return DropdownMenuItem(
-                            value: n,
-                            child: Center(
-                              child: Text(
-                                '$n',
-                                style: const TextStyle(
-                                  fontSize: 26,
-                                  fontWeight: FontWeight.bold,
+                        items: [
+                          const DropdownMenuItem<int?>(
+                            value: null,
+                            child: Center(child: Text('--')),
+                          ),
+                          ...List.generate(10, (n) {
+                            return DropdownMenuItem<int?>(
+                              value: n,
+                              child: Center(
+                                child: Text(
+                                  '$n',
+                                  style: const TextStyle(
+                                    fontSize: 26,
+                                    fontWeight: FontWeight.bold,
+                                  ),
                                 ),
                               ),
-                            ),
-                          );
-                        }),
-                        onChanged: (val) {
-                          if (val != null) {
-                            setState(() {
-                              digitos[index] = val;
-                              if (!bloqueados[index] &&
-                                  bloqueados.where((b) => b).length < 3) {
-                                bloqueados[index] = true;
+                            );
+                          }),
+                        ],
+                        onChanged: _numeroGenerado
+                            ? (val) {
+                                if (val != null) {
+                                  setState(() {
+                                    digitos[index] = val;
+                                    if (!bloqueados[index] &&
+                                        bloqueados.where((b) => b).length < 3) {
+                                      bloqueados[index] = true;
+                                    }
+                                  });
+                                }
                               }
-                            });
-                          }
-                        },
+                            : null,
                       ),
                     ),
                   ),
@@ -1168,12 +1232,16 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 ),
               ),
               OutlinedButton.icon(
-                onPressed: () => _copiarCombinacion(numeroActual),
+                onPressed: numeroActual == null
+                    ? null
+                    : () => _copiarCombinacion(numeroActual),
                 icon: const Icon(Icons.copy),
                 label: const Text('COPIAR'),
               ),
               OutlinedButton.icon(
-                onPressed: () => _guardarCombinacion(numeroActual),
+                onPressed: numeroActual == null
+                    ? null
+                    : () => _guardarCombinacion(numeroActual),
                 icon: const Icon(Icons.bookmark_add_outlined),
                 label: const Text('GUARDAR'),
               ),
@@ -1205,7 +1273,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     }
 
     final stats = obtenerEstadisticas();
-    final numeroActual = digitos.join();
+    final numeroActual = _numeroGenerado ? digitos.join() : null;
     final historialOrdenado = List<Sorteo>.from(historial)
       ..sort((a, b) => b.fecha.compareTo(a.fecha));
 
@@ -1399,11 +1467,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 class CombinacionesGuardadasScreen extends StatefulWidget {
   const CombinacionesGuardadasScreen({
     required this.combinaciones,
+    required this.historial,
     required this.onEliminar,
     super.key,
   });
 
-  final List<String> combinaciones;
+  final List<CombinacionGuardada> combinaciones;
+  final List<Sorteo> historial;
   final Future<void> Function(String) onEliminar;
 
   @override
@@ -1413,12 +1483,39 @@ class CombinacionesGuardadasScreen extends StatefulWidget {
 
 class _CombinacionesGuardadasScreenState
     extends State<CombinacionesGuardadasScreen> {
-  late List<String> _combinaciones;
+  late List<CombinacionGuardada> _combinaciones;
 
   @override
   void initState() {
     super.initState();
-    _combinaciones = List<String>.from(widget.combinaciones);
+    _combinaciones = List<CombinacionGuardada>.from(widget.combinaciones);
+  }
+
+  List<Sorteo> _coincidenciasPosteriores(CombinacionGuardada guardada) {
+    final fechaGuardado = guardada.fechaGuardado;
+    final coincidencias = widget.historial.where((sorteo) {
+      if (sorteo.numero != guardada.numero) return false;
+      if (fechaGuardado == null) return true;
+      final diaGuardado = DateTime(
+        fechaGuardado.year,
+        fechaGuardado.month,
+        fechaGuardado.day,
+      );
+      final diaSorteo = DateTime(
+        sorteo.fecha.year,
+        sorteo.fecha.month,
+        sorteo.fecha.day,
+      );
+      return !diaSorteo.isBefore(diaGuardado);
+    }).toList();
+    coincidencias.sort((a, b) => b.fecha.compareTo(a.fecha));
+    return coincidencias;
+  }
+
+  String _formatearFecha(DateTime? fecha) {
+    if (fecha == null) return 'fecha no registrada';
+    return '${fecha.day.toString().padLeft(2, '0')}/'
+        '${fecha.month.toString().padLeft(2, '0')}/${fecha.year}';
   }
 
   Future<void> _confirmarEliminacion(String numero) async {
@@ -1445,7 +1542,11 @@ class _CombinacionesGuardadasScreenState
 
     try {
       await widget.onEliminar(numero);
-      if (mounted) setState(() => _combinaciones.remove(numero));
+      if (mounted) {
+        setState(() {
+          _combinaciones.removeWhere((guardada) => guardada.numero == numero);
+        });
+      }
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -1463,7 +1564,8 @@ class _CombinacionesGuardadasScreenState
           const Padding(
             padding: EdgeInsets.fromLTRB(16, 12, 16, 4),
             child: Text(
-              'Se guardan en este móvil. Se conservan las últimas 100.',
+              'Se guardan en este móvil. Se conservan las últimas 100.\n'
+              'Pulsa una combinación para ver coincidencias posteriores.',
             ),
           ),
           Expanded(
@@ -1474,17 +1576,55 @@ class _CombinacionesGuardadasScreenState
                 : ListView.builder(
                     itemCount: _combinaciones.length,
                     itemBuilder: (context, index) {
-                      final numero = _combinaciones[index];
-                      return ListTile(
-                        leading: const Icon(Icons.confirmation_number_outlined),
-                        title: Text(
-                          numero,
-                          style: const TextStyle(fontWeight: FontWeight.bold),
-                        ),
-                        trailing: IconButton(
-                          tooltip: 'Borrar combinación',
-                          icon: const Icon(Icons.delete_outline),
-                          onPressed: () => _confirmarEliminacion(numero),
+                      final guardada = _combinaciones[index];
+                      final coincidencias = _coincidenciasPosteriores(guardada);
+                      return Card(
+                        child: ExpansionTile(
+                          leading: const Icon(
+                            Icons.confirmation_number_outlined,
+                          ),
+                          title: Text(
+                            guardada.numero,
+                            style: const TextStyle(fontWeight: FontWeight.bold),
+                          ),
+                          subtitle: Text(
+                            'Guardada: ${_formatearFecha(guardada.fechaGuardado)}',
+                          ),
+                          children: [
+                            if (guardada.fechaGuardado == null)
+                              const ListTile(
+                                dense: true,
+                                title: Text(
+                                  'Al no tener fecha, se revisa todo el historial.',
+                                ),
+                              ),
+                            if (coincidencias.isEmpty)
+                              const ListTile(
+                                dense: true,
+                                title: Text(
+                                  'Sin coincidencias en sorteos posteriores.',
+                                ),
+                              )
+                            else
+                              ...coincidencias.map(
+                                (sorteo) => ListTile(
+                                  dense: true,
+                                  title: Text(
+                                    '${_formatearFecha(sorteo.fecha)} · ${sorteo.tipo}',
+                                  ),
+                                  subtitle: Text('Número ${sorteo.numero}'),
+                                ),
+                              ),
+                            Align(
+                              alignment: Alignment.centerRight,
+                              child: TextButton.icon(
+                                onPressed: () =>
+                                    _confirmarEliminacion(guardada.numero),
+                                icon: const Icon(Icons.delete_outline),
+                                label: const Text('BORRAR'),
+                              ),
+                            ),
+                          ],
                         ),
                       );
                     },
